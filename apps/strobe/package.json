@@ -23,7 +23,8 @@
     "appId": "local.rea.strobe",
     "productName": "Strobe",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "main.cjs",
@@ -35,7 +36,11 @@
     "mac": {
       "target": "dmg",
       "category": "public.app-category.graphics-design",
-      "identity": null
+      "identity": null,
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "icon": "build/icon.png"
     }
   }
 }

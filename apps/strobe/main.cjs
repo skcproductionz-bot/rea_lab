@@ -13,6 +13,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1480, height: 940, minWidth: 900, minHeight: 600,
     backgroundColor: '#0e1316', titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -133,6 +134,8 @@ ipcMain.on('text-focus', (_e, v) => { textFocused = !!v; });
 const focusedText = () => textFocused;
 
 app.whenReady().then(() => {
+  // When run with `npm run strobe` (not packaged), show Strobe's own icon in the Dock instead of Electron's.
+  if (!app.isPackaged && process.platform === 'darwin') app.dock?.setIcon(path.join(__dirname, 'build', 'icon.png'));
   buildMenu();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
