@@ -141,7 +141,7 @@ ipcMain.handle('make-proxy', async (_e, p, dur) => {
   return out;
 });
 ipcMain.handle('ffmpeg-info', async () => {
-  const p = M.findFFmpeg(app);
+  const p = M.findFFmpeg();
   try { const r = await M.run(['-hide_banner', '-encoders']); return { path: p, ok: r.code === 0, x265: /libx265/.test(r.stdout.toString()) }; }
   catch (e) { return { path: p, ok: false, error: e.message }; }
 });
@@ -153,7 +153,7 @@ ipcMain.handle('export-start', async (_e, opts) => {
   if (!allowed.has(opts.out)) throw Error('Choose where to save the export first');
   for (const a of opts.audioInputs || []) if (!mediaOK.has(path.resolve(a.path))) throw Error('Audio file was not imported: ' + a.path);
   const args = M.exportArgs(opts);
-  const pr = spawn(M.findFFmpeg(app), args, { stdio: ['pipe', 'ignore', 'pipe'] });
+  const pr = spawn(M.findFFmpeg(), args, { stdio: ['pipe', 'ignore', 'pipe'] });
   const j = (job = { pr, log: '', done: null, closed: false });
   pr.stderr.on('data', (d) => { j.log = (j.log + d.toString()).slice(-6000); });
   pr.stdin.on('error', () => { /* reported on close */ });
