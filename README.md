@@ -6,17 +6,31 @@ Personal creative tools, built for fun and personal use. One repo, one shared en
 shared/          engine and UI every app reuses
   core/          geometry model, node graph (dirty flags + cached cooking), Point Script language, noise
   nodes/         the procedural geometry node library
-  ui/            three.js viewport, node network editor, settings panel, dark theme
-  io/            OBJ, STL, GLB and ZIP writers
+  mesh/          polygon modelling: extrude, inset, bevel, loop cut, edge loops
+  anim/          keyframe curves (auto, flat, linear, step) and named animation channels
+  ui/            three.js viewport, node network editor, settings panel, timeline, graph editor, dark theme
+  io/            OBJ, STL, GLB and ZIP writers, canvas-to-video playblast recorder
   color/         colour grading maths, .cube LUTs and grade node types
   timeline/      the editing timeline model (tracks, clips, cuts, trims, dissolves, audio mix)
   test/          engine tests (npm test)
 apps/
   kiln/          Kiln: node-based procedural 3D, in the spirit of Houdini (Electron desktop app)
-  grain/         Grain: video editing and colour grading, in the spirit of DaVinci Resolve (see apps/grain/README.md)
+  lathe/         Lathe: modelling, rigging and animation, in the spirit of Maya (Electron desktop app)
+  strobe/        Strobe: 3D motion graphics with cloners, effectors, fields and keyframes (Electron desktop app)
+  grain/         Grain: video editing and colour grading, in the spirit of DaVinci Resolve (Electron desktop app)
 ```
 
-Later apps (a modelling and animation app, a motion-graphics app, a video editor) go in `apps/` next to Kiln and import from `shared/`.
+`shared/motion/` holds keyframe tracks (smooth, eased, linear and hold interpolation) that any animated app can use.
+
+## Run Lathe
+
+```sh
+npm install
+npm run lathe        # run it
+npm run lathe:mac    # build Lathe.app as a .dmg in apps/lathe/release/
+```
+
+See [apps/lathe/README.md](apps/lathe/README.md) for what it does and how it works.
 
 ## Run Grain (video editor)
 
@@ -56,6 +70,17 @@ The app lands in `apps/kiln/release/` as a `.dmg`. It is not signed with an Appl
 ## How it was built
 
 Kiln follows the design of node-based procedural tools as described in public documentation and open source code (SideFX's public HDK and VEX docs, Blender Geometry Nodes, the Houdini Engine plugins). No proprietary software was decompiled or copied; the code, name and look are original.
+
+## Run Strobe
+
+Same setup as Kiln, then:
+
+```sh
+npm run strobe        # opens the app
+npm run strobe:mac    # builds Strobe.dmg into apps/strobe/release/
+```
+
+On Windows the same `npm run strobe` works; to make an installer run `npx electron-builder --win` inside `apps/strobe`. See [apps/strobe/README.md](apps/strobe/README.md) for how to use it.
 
 ## Tests
 

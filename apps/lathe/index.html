@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lathe</title>
+<link rel="stylesheet" href="dist/app.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Lathe<b>.</b></h1>
+    <nav class="tabs" aria-label="Shelf">
+      <button data-shelf="create" class="on">Create</button><button data-shelf="model">Model</button><button data-shelf="rig">Rig</button><button data-shelf="anim">Animate</button><button data-shelf="out">Output</button>
+    </nav>
+    <span class="sp"></span>
+    <span id="file" class="file"></span>
+    <button id="help">How it works</button>
+  </header>
+  <div id="shelf">
+    <div class="shelf-group" data-group="create">
+      <button data-cmd="cube">Cube</button><button data-cmd="sphere">Sphere</button><button data-cmd="cylinder">Cylinder</button><button data-cmd="plane">Plane</button><button data-cmd="torus">Torus</button>
+      <i></i><button data-cmd="camera" title="Adds a camera where the view is now">Camera</button><button data-cmd="jointTool" title="J">Joint tool</button><button data-cmd="group" title="Groups the selection">Group</button>
+    </div>
+    <div class="shelf-group" data-group="model" hidden>
+      <button data-cmd="extrude" title="Faces · Ctrl/Cmd+E">Extrude</button><button data-cmd="inset" title="Faces · Ctrl/Cmd+I">Inset</button><button data-cmd="bevel" title="Edges · Ctrl/Cmd+B">Bevel</button><button data-cmd="loopCut" title="Pick one edge across the ring · Ctrl/Cmd+R">Loop cut</button><button data-cmd="edgeLoop" title="Or double-click an edge">Edge loop</button><button data-cmd="deleteFaces">Delete faces</button>
+      <i></i><button data-cmd="duplicate" title="Ctrl/Cmd+D">Duplicate</button><button data-cmd="delete" title="Delete">Delete</button>
+    </div>
+    <div class="shelf-group" data-group="rig" hidden>
+      <button data-cmd="jointTool" title="J">Joint tool</button><button data-cmd="bind" title="Select the mesh and the root joint first">Bind skin</button><button data-cmd="unbind">Unbind skin</button>
+      <i></i><button data-cmd="parent" title="P: children first, parent last">Parent</button><button data-cmd="unparent" title="Shift+P">Unparent</button>
+    </div>
+    <div class="shelf-group" data-group="anim" hidden>
+      <button data-cmd="setKey" title="S">Set key</button><button data-cmd="keyT" title="Shift+S">Key translate</button><button data-cmd="keyR">Key rotate</button><button data-cmd="delKeys">Delete keys here</button>
+      <i></i><button data-cmd="graph">Graph editor</button>
+    </div>
+    <div class="shelf-group" data-group="out" hidden>
+      <button data-cmd="playblast">Playblast video…</button><button data-cmd="exportGLB">Export GLB</button><button data-cmd="exportOBJ">Export OBJ</button>
+    </div>
+  </div>
+  <section id="outliner" aria-label="Outliner"></section>
+  <section id="view">
+    <div id="toolbox" aria-label="Tools">
+      <button data-tool="select" title="Select (Q)">Q</button><button data-tool="translate" title="Move (W)">W</button><button data-tool="rotate" title="Rotate (E)">E</button><button data-tool="scale" title="Scale (R)">R</button>
+    </div>
+    <div id="modes" role="group" aria-label="Selection mode">
+      <button data-mode="object" title="1">Object</button><button data-mode="vertex" title="2">Vertex</button><button data-mode="edge" title="3">Edge</button><button data-mode="face" title="4">Face</button>
+    </div>
+    <div id="vbar"><button id="space" title="X: move in world or object axes">World</button><button id="frameSel" title="F">Frame</button></div>
+    <div id="hud"></div>
+  </section>
+  <aside id="attrs" aria-label="Attribute editor"></aside>
+  <div id="timebar">
+    <button id="first" title="First frame" aria-label="First frame">|◀</button><button id="prevKey" title="Previous key" aria-label="Previous key">◆◀</button><button id="play">Play</button><button id="nextKey" title="Next key" aria-label="Next key">▶◆</button><button id="last" title="Last frame" aria-label="Last frame">▶|</button>
+    <input id="fnum" type="number" aria-label="Current frame">
+    <div id="ruler"></div>
+    <label>Start <input id="fstart" type="number"></label><label>End <input id="fend" type="number"></label>
+    <select id="fps" aria-label="Frames per second"><option value="24">24 fps</option><option value="25">25 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select>
+    <button id="autokey" title="Every change sets a key">Auto key</button>
+  </div>
+  <section id="graph" aria-label="Graph editor">
+    <div class="gbar"><b>Graph editor</b><span class="dim">Tangents:</span><button data-interp="auto">Auto</button><button data-interp="flat">Flat</button><button data-interp="linear">Linear</button><button data-interp="step">Step</button><span class="sp"></span><button id="geFrame" title="F">Frame</button><button id="geDel">Delete keys</button></div>
+    <div id="chanList"></div>
+    <div id="graphCanvas"></div>
+  </section>
+</div>
+
+<div id="pbDlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="pbT"><div>
+  <h3 id="pbT">Playblast</h3>
+  <p>Plays the animation through a camera and records it to a video file, without joints, grid or manipulators.</p>
+  <div class="prm"><label for="pbCam">Camera</label><select id="pbCam"></select></div>
+  <div class="prm"><label for="pbRes">Size</label><select id="pbRes"><option>1280x720</option><option selected>1920x1080</option><option>1080x1920</option><option>1080x1080</option></select></div>
+  <p id="pbInfo" class="dim"></p>
+  <progress id="pbProg" max="1" value="0"></progress>
+  <p class="btns"><button id="pbGo" class="on">Record</button><button data-x="close">Close</button></p>
+</div></div>
+
+<div id="helpDlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="hT"><div>
+  <h3 id="hT">How Lathe works</h3>
+  <p>A scene is a tree of objects. Each one has a translate, rotate and scale relative to its parent, so moving a parent carries its children. The outliner on the left shows the tree; drag a row onto another to parent it, or onto empty space to unparent.</p>
+  <h4>Modelling</h4>
+  <p>A mesh is a list of points and a list of faces that connect them. Press 2, 3 or 4 to pick vertices, edges or faces (1 goes back to objects), then move them with W, E and R. Extrude pulls faces out and builds walls; bevel cuts a new narrow face along edges; loop cut splits a ring of four-sided faces. After any of these, drag the "Adjust last" slider on the right to change the amount.</p>
+  <h4>Rigging</h4>
+  <p>Joints form a skeleton. Use the joint tool (J) and click to place a chain. Select the mesh, Shift-click the first joint, and Bind skin: every point gets weights for its nearest joints, so rotating a joint bends the mesh.</p>
+  <h4>Animation</h4>
+  <p>Go to a frame, pose an object, press S to set a key. Between keys Lathe draws a smooth curve, which the graph editor shows: drag keys to retime or change them, and switch tangents between Auto (smooth), Flat (ease in and out), Linear and Step. Turn on Auto key to key every change.</p>
+  <h4>Cameras and output</h4>
+  <p>Camera adds one where your view is. Look through it from the right panel. Playblast records the animation to a video. Export GLB carries the meshes, skeleton, skin weights and animation into Unity, Unreal, Godot or Blender.</p>
+  <h4>Keys</h4>
+  <ul class="keys">
+    <li><kbd>Q</kbd> select <kbd>W</kbd> move <kbd>E</kbd> rotate <kbd>R</kbd> scale <kbd>X</kbd> world / local</li>
+    <li><kbd>1</kbd>–<kbd>4</kbd> object, vertex, edge, face · Shift-click adds · double-click an edge for its loop</li>
+    <li><kbd>Ctrl/Cmd E</kbd> extrude <kbd>I</kbd> inset <kbd>B</kbd> bevel <kbd>R</kbd> loop cut <kbd>D</kbd> duplicate</li>
+    <li><kbd>S</kbd> key all <kbd>Shift S</kbd> key translate <kbd>Space</kbd> play <kbd>,</kbd> <kbd>.</kbd> step frames</li>
+    <li><kbd>P</kbd> parent (last selected is the parent) <kbd>Shift P</kbd> unparent <kbd>J</kbd> joint tool <kbd>F</kbd> frame</li>
+    <li>Viewport: drag to orbit, right-drag to pan, scroll to zoom. Graph editor: drag empty space to box-select, right-drag to pan.</li>
+  </ul>
+  <p><button data-x="close">Close</button></p>
+</div></div>
+<div id="toast" class="toast"></div>
+<script type="module" src="dist/app.js"></script>
+</body>
+</html>
