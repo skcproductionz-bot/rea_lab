@@ -12,6 +12,7 @@ const ICON = path.join(__dirname, 'build', 'icon.png'); // Grain's own icon (the
 let win = null;
 let doc = { path: null, dirty: false };
 let allowClose = false;
+let quitting = false; // Cmd+Q: once the unsaved-changes check lets the window close, finish quitting
 
 // grain://app/... serves the app itself and grain://app/media/<path> the media files the user imported.
 // One origin for both, so WebGL may read video frames and the page's security policy stays 'self' only.
@@ -69,7 +70,8 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
-ipcMain.on('close-ok', () => { allowClose = true; win?.close(); });
+ipcMain.on('close-ok', () => { allowClose = true; win?.close(); if (quitting) app.quit(); });
+ipcMain.on('close-cancel', () => { quitting = false; });
 ipcMain.on('set-document', (_e, d) => {
   doc = d;
   if (!win) return;
@@ -139,7 +141,7 @@ ipcMain.handle('make-proxy', async (_e, p, dur) => {
   return out;
 });
 ipcMain.handle('ffmpeg-info', async () => {
-  const p = M.findFFmpeg(app);
+  const p = M.findFFmpeg();
   try { const r = await M.run(['-hide_banner', '-encoders']); return { path: p, ok: r.code === 0, x265: /libx265/.test(r.stdout.toString()) }; }
   catch (e) { return { path: p, ok: false, error: e.message }; }
 });
@@ -151,7 +153,7 @@ ipcMain.handle('export-start', async (_e, opts) => {
   if (!allowed.has(opts.out)) throw Error('Choose where to save the export first');
   for (const a of opts.audioInputs || []) if (!mediaOK.has(path.resolve(a.path))) throw Error('Audio file was not imported: ' + a.path);
   const args = M.exportArgs(opts);
-  const pr = spawn(M.findFFmpeg(app), args, { stdio: ['pipe', 'ignore', 'pipe'] });
+  const pr = spawn(M.findFFmpeg(), args, { stdio: ['pipe', 'ignore', 'pipe'] });
   const j = (job = { pr, log: '', done: null, closed: false });
   pr.stderr.on('data', (d) => { j.log = (j.log + d.toString()).slice(-6000); });
   pr.stdin.on('error', () => { /* reported on close */ });
@@ -251,4 +253,5 @@ app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
 });
+app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -12,10 +12,12 @@ const PLAYABLE_VIDEO = ['h264', 'hevc', 'vp8', 'vp9', 'av1'];
 const PLAYABLE_CONTAINER = ['mp4', 'mov', 'm4v', 'webm'];
 
 let ffmpegPath = null;
-function findFFmpeg(app) {
+function findFFmpeg() {
   if (ffmpegPath) return ffmpegPath;
+  let app = null;
+  try { app = require('electron').app || null; } catch (e) { /* plain Node, e.g. tests */ }
   const cands = [];
-  if (app && app.isPackaged) cands.push(path.join(process.resourcesPath, 'ffmpeg'), path.join(process.resourcesPath, 'ffmpeg.exe'));
+  if (app && app.isPackaged && process.resourcesPath) cands.push(path.join(process.resourcesPath, 'ffmpeg'), path.join(process.resourcesPath, 'ffmpeg.exe'));
   try { cands.push(require('ffmpeg-static')); } catch (e) { /* not installed */ }
   cands.push('/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/usr/bin/ffmpeg');
   ffmpegPath = cands.find((p) => p && fs.existsSync(p)) || 'ffmpeg';
