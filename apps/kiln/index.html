@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiln</title>
+<link rel="stylesheet" href="dist/app.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Kiln<b>.</b></h1>
+    <select id="preset" aria-label="Example scene">
+      <option value="">Open an example…</option>
+      <option value="rocks">Rocky hill</option>
+      <option value="tower">Twisted tower</option>
+      <option value="fountain">Particle fountain</option>
+      <option value="blank">Empty scene</option>
+    </select>
+    <span class="sp"></span>
+    <span id="file" class="file"></span>
+    <button id="exportBtn" title="Export the displayed geometry">Export…</button>
+    <button id="help">How it works</button>
+  </header>
+  <section id="view">
+    <div id="hud">Starting…</div>
+    <div id="vbar">
+      <button data-v="wire">Wireframe</button><button data-v="points">Points</button><button data-v="smooth" class="on">Smooth</button><button data-v="frame">Frame all</button>
+    </div>
+    <div id="time">
+      <button id="play">Play</button>
+      <input id="frame" type="range" min="1" max="240" value="1" aria-label="Frame">
+      <span id="flab">f 1</span>
+      <label>end <input id="fend" type="number" value="240" min="2" max="10000"></label>
+    </div>
+  </section>
+  <section id="net" aria-label="Node network"></section>
+  <aside id="side">
+    <div id="ptitle" class="pp-title"></div>
+    <div id="params" class="pp-body"></div>
+  </aside>
+</div>
+
+<div id="exportDlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="exT"><div>
+  <h3 id="exT">Export geometry</h3>
+  <p>Exports what the viewport shows right now.</p>
+  <div class="exrow">
+    <button data-x="glb"><b>GLB</b><span>Unity, Unreal, Godot, web</span></button>
+    <button data-x="obj"><b>OBJ</b><span>Blender, Maya, Cinema 4D</span></button>
+    <button data-x="stl"><b>STL</b><span>3D printing</span></button>
+    <button data-x="seq"><b>OBJ sequence</b><span>Every frame, for animation</span></button>
+  </div>
+  <p><button data-x="close">Close</button></p>
+</div></div>
+
+<div id="helpDlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="hT"><div>
+  <h3 id="hT">How Kiln works</h3>
+  <p>Every node takes geometry in, changes it, and passes it on. The node with the yellow flag is what the viewport shows. Change a setting and only that node and the nodes after it recook; everything before it comes from cache.</p>
+  <h4>Using it</h4>
+  <ul>
+    <li>Drag from a node's teal output dot to another node's input dot to connect them. Drop a wire on empty space to add and connect a new node.</li>
+    <li>Tab or right-click opens the node menu. Delete removes the selected node. R shows the selected node. F frames the viewport.</li>
+    <li>Drag empty space to pan the network, scroll to zoom. In the viewport drag to orbit, right-drag to pan.</li>
+    <li>File › Save keeps your scene as a .kiln file. Kiln also remembers your last scene on its own.</li>
+  </ul>
+  <h4>Geometry</h4>
+  <p>Geometry is a list of points, each with attributes (P position, N normal, Cd colour, pscale size, v velocity, or anything you name), and a list of polygons that index into the points.</p>
+  <h4>Point Script</h4>
+  <p>A small per-point language that runs once per point. <code>@name</code> reads or writes an attribute; prefix <code>v@</code> makes a new vector and <code>f@</code> a new number.</p>
+<pre>@P.y += sin(@P.x * 4 + @Time * 2) * 0.2;
+@Cd = vec(0.2, fit(@P.y, -1, 1, 0, 1), 0.9);
+f@pscale = 0.05 + rand(@ptnum) * 0.1;
+if (@P.y &lt; 0) remove();</pre>
+  <p>Built in: <code>vec length normalize dot cross noise(v) fbm(v) rand(n) fit clamp mix smooth sin cos abs floor pow sqrt PI</code>, and <code>@ptnum @numpt @Time @Frame</code>. Vectors have <code>.x .y .z</code> and <code>.add() .sub() .mul() .len() .norm()</code>.</p>
+  <p><button data-x="close">Close</button></p>
+</div></div>
+<div id="toast" class="toast"></div>
+<script type="module" src="dist/app.js"></script>
+</body>
+</html>

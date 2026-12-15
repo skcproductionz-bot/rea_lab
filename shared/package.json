@@ -1,0 +1,10 @@
+{
+  "name": "@rea/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine and UI shared by every app: geometry, node graph, Point Script, viewport, node editor, exporters.",
+  "dependencies": {
+    "three": "0.170.0"
+  }
+}
