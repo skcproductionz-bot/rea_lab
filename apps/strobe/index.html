@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strobe</title>
+<link rel="stylesheet" href="dist/app.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Strobe<b>.</b></h1>
+    <nav id="add" aria-label="Add objects"></nav>
+    <span class="sp"></span>
+    <span id="file" class="file"></span>
+    <select id="example" aria-label="Open an example">
+      <option value="">Examples…</option>
+      <option value="wave">Wave grid</option>
+      <option value="title">3D title reveal</option>
+      <option value="spiral">Glowing spiral</option>
+      <option value="scatter">Scatter on a sphere</option>
+      <option value="blank">Empty scene</option>
+    </select>
+    <button id="sceneBtn" title="Background, frame range and render size">Scene</button>
+    <button id="renderBtn" class="hot" title="Render to PNG">Render…</button>
+    <button id="helpBtn">How it works</button>
+  </header>
+
+  <section id="view" aria-label="Viewport">
+    <div id="hud"></div>
+    <div id="vbar">
+      <button data-g="translate" class="on" title="Move (E)">Move</button><button data-g="rotate" title="Rotate (R)">Rotate</button><button data-g="scale" title="Scale (T)">Scale</button>
+      <span class="gap"></span>
+      <button data-v="frame" title="Frame the selection (F)">Frame</button>
+      <button data-v="cam" title="Look through the scene camera (C)">Camera view</button>
+      <button data-v="grab" title="Move the selected camera to this view">Camera to view</button>
+    </div>
+  </section>
+
+  <aside id="side">
+    <div class="ph"><h2>Objects</h2><span class="sp"></span><button id="dupBtn" title="Duplicate (Cmd/Ctrl+D)">Duplicate</button><button id="delBtn" title="Delete (Delete key)">Delete</button></div>
+    <ul id="tree" role="tree" aria-label="Objects"></ul>
+    <div id="insp" aria-label="Settings"></div>
+  </aside>
+
+  <section id="time" aria-label="Timeline">
+    <div class="tbar">
+      <button id="tStart" title="First frame (Shift+←)" aria-label="First frame">⏮</button>
+      <button id="tPrev" title="Previous frame (←)" aria-label="Previous frame">◀︎</button>
+      <button id="tPlay" title="Play or pause (Space)" class="play">Play</button>
+      <button id="tNext" title="Next frame (→)" aria-label="Next frame">▶︎</button>
+      <button id="tEnd" title="Last frame (Shift+→)" aria-label="Last frame">⏭</button>
+      <label class="fr">Frame <input id="tFrame" type="number" value="0"></label>
+      <button id="tKey" title="Key every setting shown below the object's name on this frame (K)">Key all</button>
+      <button id="tAuto" title="Autokey: every change becomes a key">Autokey</button>
+      <label>Key style <select id="tInterp"><option value="smooth">Smooth</option><option value="ease">Ease in/out</option><option value="linear">Linear</option><option value="step">Hold</option></select></label>
+      <span class="sp"></span>
+      <label>Start <input id="tS" type="number" value="0"></label>
+      <label>End <input id="tE" type="number" value="120"></label>
+      <label>FPS <select id="tFps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></label>
+    </div>
+    <canvas id="ruler" aria-label="Timeline ruler: click or drag to change frame; drag a diamond to move keys"></canvas>
+  </section>
+
+  <section id="mats" aria-label="Materials">
+    <div class="ph"><h2>Materials</h2><button id="newMat">New material</button><span class="tip">Drag a swatch onto an object to apply it</span></div>
+    <div id="swatches"></div>
+  </section>
+</div>
+
+<div id="renderDlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="rT"><div>
+  <h3 id="rT">Render</h3>
+  <p id="rInfo"></p>
+  <div class="exrow">
+    <button data-r="still"><b>This frame</b><span>One PNG of the current frame</span></button>
+    <button data-r="seq"><b>All frames</b><span>A numbered PNG per frame, for a video editor</span></button>
+  </div>
+  <div id="rProg" hidden><progress id="rBar" max="1" value="0"></progress><p id="rMsg"></p><img id="rPrev" alt="Last rendered frame"></div>
+  <p class="row"><button data-r="cancel" id="rCancel">Close</button><span class="dim">Size, quality and transparency are under Scene.</span></p>
+</div></div>
+
+<div id="helpDlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="hT"><div>
+  <h3 id="hT">How Strobe works</h3>
+  <p>Everything in the scene is an object in the list on the right. Objects inside another object move with it. Generators use the objects inside them: a Cloner copies them, an Extrude gives a spline depth.</p>
+  <h4>Make your first effect</h4>
+  <ol>
+    <li>Add a Cube, then add a Cloner. A new generator wraps the selected object.</li>
+    <li>With the Cloner selected, add a Plain effector. It is ticked in the Cloner's effector list on its own.</li>
+    <li>With the Plain effector selected, add a Sphere field. Now set Move by Y to 2 on the effector: only clones inside the sphere rise.</li>
+    <li>Move the field on frame 0, press the diamond next to Position, go to frame 60, move it again. Press Play.</li>
+  </ol>
+  <h4>Keyframes</h4>
+  <p>The diamond next to each setting adds or removes a key on this frame. Filled means a key is here; outlined means the setting is animated. Once a setting has a key, changing it on another frame adds a key there. Turn on Autokey to key every change. Drag a diamond on the timeline to move those keys; right-click it to delete them.</p>
+  <h4>Effectors</h4>
+  <ul>
+    <li><b>Plain</b>: the same move, turn, grow or colour for every clone.</li>
+    <li><b>Random</b>: a different amount per clone. Choose Noise for a flowing, animated scatter.</li>
+    <li><b>Step</b>: more on each clone in turn. <b>Wave</b>: a sine ripple by clone order.</li>
+    <li><b>Delay</b>: put it after the others to make clones lag and settle.</li>
+  </ul>
+  <p>Fields decide where an effector works. With none ticked it works everywhere. Several fields: the strongest wins.</p>
+  <h4>Keys</h4>
+  <p>Space play · ← → step · E R T move, rotate, scale · F frame · C camera view · K key all · Delete remove · Cmd/Ctrl+D duplicate · Cmd/Ctrl+Z undo.</p>
+  <p><button data-x="close">Close</button></p>
+</div></div>
+
+<div id="menu" class="menu" role="menu"></div>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="dist/app.js"></script>
+</body>
+</html>
