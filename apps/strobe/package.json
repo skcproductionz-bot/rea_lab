@@ -1,0 +1,41 @@
+{
+  "name": "strobe",
+  "productName": "Strobe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Strobe: a 3D motion graphics tool with cloners, effectors, fields and keyframes.",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --format=esm --target=chrome130 --outdir=dist --entry-names=app --loader:.css=css --sourcemap",
+    "start": "npm run build && electron .",
+    "test": "node --test test/*.test.js",
+    "dist:mac": "npm run build && electron-builder --mac --arm64",
+    "dist:dir": "npm run build && electron-builder --dir"
+  },
+  "devDependencies": {
+    "@rea/shared": "*",
+    "electron": "45.7.0",
+    "electron-builder": "^26.0.0",
+    "esbuild": "^0.28.0"
+  },
+  "build": {
+    "appId": "local.rea.strobe",
+    "productName": "Strobe",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "index.html",
+      "dist/**/*",
+      "!dist/**/*.map"
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.graphics-design",
+      "identity": null
+    }
+  }
+}

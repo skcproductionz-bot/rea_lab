@@ -11,9 +11,12 @@ shared/          engine and UI every app reuses
   test/          engine tests (npm test)
 apps/
   kiln/          Kiln: node-based procedural 3D, in the spirit of Houdini (Electron desktop app)
+  strobe/        Strobe: 3D motion graphics with cloners, effectors, fields and keyframes (Electron desktop app)
 ```
 
-Later apps (a modelling and animation app, a motion-graphics app, a video editor) go in `apps/` next to Kiln and import from `shared/`.
+`shared/motion/` holds keyframe tracks (smooth, eased, linear and hold interpolation) that any animated app can use.
+
+Later apps (a modelling and animation app, a video editor) go in `apps/` next to Kiln and Strobe and import from `shared/`.
 
 ## Run Kiln on your Mac
 
@@ -44,6 +47,17 @@ The app lands in `apps/kiln/release/` as a `.dmg`. It is not signed with an Appl
 ## How it was built
 
 Kiln follows the design of node-based procedural tools as described in public documentation and open source code (SideFX's public HDK and VEX docs, Blender Geometry Nodes, the Houdini Engine plugins). No proprietary software was decompiled or copied; the code, name and look are original.
+
+## Run Strobe
+
+Same setup as Kiln, then:
+
+```sh
+npm run strobe        # opens the app
+npm run strobe:mac    # builds Strobe.dmg into apps/strobe/release/
+```
+
+On Windows the same `npm run strobe` works; to make an installer run `npx electron-builder --win` inside `apps/strobe`. See [apps/strobe/README.md](apps/strobe/README.md) for how to use it.
 
 ## Tests
 
