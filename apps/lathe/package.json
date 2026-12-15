@@ -21,14 +21,16 @@
     "appId": "local.rea.lathe",
     "productName": "Lathe",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "main.cjs",
       "preload.cjs",
       "index.html",
       "dist/**/*",
-      "!dist/**/*.map"
+      "!dist/**/*.map",
+      "build/icon.png"
     ],
     "mac": {
       "target": "dmg",

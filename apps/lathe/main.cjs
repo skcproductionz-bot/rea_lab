@@ -12,7 +12,7 @@ function send(action, arg) { win?.webContents.send('menu', action, arg); }
 function createWindow() {
   win = new BrowserWindow({
     width: 1480, height: 940, minWidth: 900, minHeight: 600,
-    backgroundColor: '#14181b', titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    backgroundColor: '#14181b', icon: path.join(__dirname, 'build', 'icon.png'), titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -159,6 +159,8 @@ ipcMain.on('text-focus', (_e, v) => { textFocused = !!v; });
 const focusedText = () => textFocused;
 
 app.whenReady().then(() => {
+  // Lathe's own icon in the Dock, also when run with `npm run lathe` (packaged builds take it from build/icon.png).
+  if (process.platform === 'darwin') app.dock?.setIcon(path.join(__dirname, 'build', 'icon.png'));
   buildMenu();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
