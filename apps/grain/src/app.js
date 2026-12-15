@@ -165,7 +165,8 @@ addEventListener('drop', async (e) => {
   if (!e.dataTransfer.files.length) return;
   e.preventDefault();
   if (!native) return toast('Importing needs the desktop app');
-  importMedia(await native.importFiles(e.dataTransfer.files));
+  // A FileList does not survive the trip through contextBridge; a plain array of Files does.
+  importMedia(await native.importFiles([...e.dataTransfer.files]));
 });
 
 /* ---------- inspector ---------- */
