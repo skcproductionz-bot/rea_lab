@@ -6,17 +6,30 @@ Personal creative tools, built for fun and personal use. One repo, one shared en
 shared/          engine and UI every app reuses
   core/          geometry model, node graph (dirty flags + cached cooking), Point Script language, noise
   nodes/         the procedural geometry node library
-  ui/            three.js viewport, node network editor, settings panel, dark theme
-  io/            OBJ, STL, GLB and ZIP writers
+  mesh/          polygon modelling: extrude, inset, bevel, loop cut, edge loops
+  anim/          keyframe curves (auto, flat, linear, step) and named animation channels
+  ui/            three.js viewport, node network editor, settings panel, timeline, graph editor, dark theme
+  io/            OBJ, STL, GLB and ZIP writers, canvas-to-video playblast recorder
   test/          engine tests (npm test)
 apps/
   kiln/          Kiln: node-based procedural 3D, in the spirit of Houdini (Electron desktop app)
+  lathe/         Lathe: modelling, rigging and animation, in the spirit of Maya (Electron desktop app)
   strobe/        Strobe: 3D motion graphics with cloners, effectors, fields and keyframes (Electron desktop app)
 ```
 
 `shared/motion/` holds keyframe tracks (smooth, eased, linear and hold interpolation) that any animated app can use.
 
-Later apps (a modelling and animation app, a video editor) go in `apps/` next to Kiln and Strobe and import from `shared/`.
+Later apps (a video editor) go in `apps/` next to the others and import from `shared/`.
+
+## Run Lathe
+
+```sh
+npm install
+npm run lathe        # run it
+npm run lathe:mac    # build Lathe.app as a .dmg in apps/lathe/release/
+```
+
+See [apps/lathe/README.md](apps/lathe/README.md) for what it does and how it works.
 
 ## Run Kiln on your Mac
 
