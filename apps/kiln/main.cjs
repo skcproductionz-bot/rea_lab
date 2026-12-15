@@ -12,7 +12,7 @@ function send(action, arg) { win?.webContents.send('menu', action, arg); }
 function createWindow() {
   win = new BrowserWindow({
     width: 1480, height: 940, minWidth: 900, minHeight: 600,
-    backgroundColor: '#0e1316', titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    backgroundColor: '#0e1316', icon: ICON, titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -130,7 +130,11 @@ let textFocused = false;
 ipcMain.on('text-focus', (_e, v) => { textFocused = !!v; });
 const focusedText = () => textFocused;
 
+const ICON = path.join(__dirname, 'build', 'icon.png');
+
 app.whenReady().then(() => {
+  // A packaged app takes its icon from the bundle; while developing, set the Dock icon here.
+  if (!app.isPackaged && process.platform === 'darwin') app.dock?.setIcon(ICON);
   buildMenu();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
