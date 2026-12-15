@@ -1,1 +1,52 @@
 # rea_lab
+
+Personal creative tools, built for fun and personal use. One repo, one shared engine, one folder per desktop app.
+
+```
+shared/          engine and UI every app reuses
+  core/          geometry model, node graph (dirty flags + cached cooking), Point Script language, noise
+  nodes/         the procedural geometry node library
+  ui/            three.js viewport, node network editor, settings panel, dark theme
+  io/            OBJ, STL, GLB and ZIP writers
+  test/          engine tests (npm test)
+apps/
+  kiln/          Kiln: node-based procedural 3D, in the spirit of Houdini (Electron desktop app)
+```
+
+Later apps (a modelling and animation app, a motion-graphics app, a video editor) go in `apps/` next to Kiln and import from `shared/`.
+
+## Run Kiln on your Mac
+
+You need Node.js 20 or newer (`brew install node`, or the installer from nodejs.org).
+
+```sh
+git clone https://github.com/skcproductionz-bot/rea_lab.git
+cd rea_lab
+npm install
+npm run kiln
+```
+
+## Make a Kiln.app you can double-click
+
+```sh
+npm run kiln:mac
+```
+
+The app lands in `apps/kiln/release/` as a `.dmg`. It is not signed with an Apple developer certificate, so the first time you open it, right-click Kiln.app and choose Open, then confirm.
+
+## Using Kiln
+
+- Tab or right-click in the network adds a node. Drag from a node's teal output dot to another node's input dot to wire them.
+- The round flag on a node picks what the viewport shows. Only the changed node and those after it recook.
+- File menu: New, Open, Save (`.kiln` files), Export GLB / OBJ / STL, and an OBJ sequence of every frame for animation.
+- Point Script runs code once per point: `@P.y += sin(@P.x * 4 + @Time) * 0.2;`. The full list is under Help › How Kiln Works.
+
+## How it was built
+
+Kiln follows the design of node-based procedural tools as described in public documentation and open source code (SideFX's public HDK and VEX docs, Blender Geometry Nodes, the Houdini Engine plugins). No proprietary software was decompiled or copied; the code, name and look are original.
+
+## Tests
+
+```sh
+npm test
+```
