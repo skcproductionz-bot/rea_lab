@@ -2,11 +2,17 @@
   "name": "rea-lab",
   "private": true,
   "description": "Personal creative tools: a shared engine plus one desktop app per folder in apps/.",
-  "workspaces": ["shared", "apps/*"],
+  "workspaces": [
+    "shared",
+    "apps/*"
+  ],
   "scripts": {
     "kiln": "npm run start -w apps/kiln",
     "kiln:build": "npm run build -w apps/kiln",
     "kiln:mac": "npm run dist:mac -w apps/kiln",
-    "test": "node --test shared/test/*.test.js"
+    "lathe": "npm run start -w apps/lathe",
+    "lathe:build": "npm run build -w apps/lathe",
+    "lathe:mac": "npm run dist:mac -w apps/lathe",
+    "test": "node --test shared/test/*.test.js apps/lathe/test/*.test.js"
   }
 }
