@@ -16,6 +16,9 @@
     "lathe": "npm run start -w apps/lathe",
     "lathe:build": "npm run build -w apps/lathe",
     "lathe:mac": "npm run dist:mac -w apps/lathe",
+    "grain": "npm run start -w apps/grain",
+    "grain:build": "npm run build -w apps/grain",
+    "grain:mac": "npm run dist:mac -w apps/grain",
     "test": "node --test shared/test/*.test.js apps/lathe/test/*.test.js apps/strobe/test/*.test.js"
   }
 }

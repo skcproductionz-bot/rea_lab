@@ -10,16 +10,17 @@ shared/          engine and UI every app reuses
   anim/          keyframe curves (auto, flat, linear, step) and named animation channels
   ui/            three.js viewport, node network editor, settings panel, timeline, graph editor, dark theme
   io/            OBJ, STL, GLB and ZIP writers, canvas-to-video playblast recorder
+  color/         colour grading maths, .cube LUTs and grade node types
+  timeline/      the editing timeline model (tracks, clips, cuts, trims, dissolves, audio mix)
   test/          engine tests (npm test)
 apps/
   kiln/          Kiln: node-based procedural 3D, in the spirit of Houdini (Electron desktop app)
   lathe/         Lathe: modelling, rigging and animation, in the spirit of Maya (Electron desktop app)
   strobe/        Strobe: 3D motion graphics with cloners, effectors, fields and keyframes (Electron desktop app)
+  grain/         Grain: video editing and colour grading, in the spirit of DaVinci Resolve (Electron desktop app)
 ```
 
 `shared/motion/` holds keyframe tracks (smooth, eased, linear and hold interpolation) that any animated app can use.
-
-Later apps (a video editor) go in `apps/` next to the others and import from `shared/`.
 
 ## Run Lathe
 
@@ -30,6 +31,15 @@ npm run lathe:mac    # build Lathe.app as a .dmg in apps/lathe/release/
 ```
 
 See [apps/lathe/README.md](apps/lathe/README.md) for what it does and how it works.
+
+## Run Grain (video editor)
+
+```sh
+npm install
+npm run grain
+```
+
+`npm run grain:mac` makes Grain.app. Details in [apps/grain/README.md](apps/grain/README.md).
 
 ## Run Kiln on your Mac
 
