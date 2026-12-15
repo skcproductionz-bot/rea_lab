@@ -45,7 +45,8 @@ export class Viewport {
     const sun = new THREE.DirectionalLight('#fff4e6', 2.2);
     sun.position.set(6, 10, 4);
     this.scene.add(sun);
-    this.scene.add(new THREE.GridHelper(40, 40, '#2c3a41', '#1a2328'));
+    this.grid = new THREE.GridHelper(40, 40, '#2c3a41', '#1a2328');
+    this.scene.add(this.grid);
     this.objects = [];
     this.geo = null;
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -71,7 +72,7 @@ export class Viewport {
     if (g.prims.length) {
       const mesh = toMesh(g, { smooth: this.opts.smooth });
       this.objects.push(mesh);
-      if (this.opts.wire) this.objects.push(new THREE.LineSegments(new THREE.WireframeGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: '#3fd0c9', transparent: true, opacity: 0.35 })));
+      if (this.opts.wire) this.objects.push(new THREE.LineSegments(new THREE.WireframeGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: '#3fd0c9', transparent: true, opacity: 0.7 })));
     }
     if (!g.prims.length || this.opts.points) {
       const geo = new THREE.BufferGeometry();
@@ -80,6 +81,8 @@ export class Viewport {
       this.objects.push(new THREE.Points(geo, new THREE.PointsMaterial({ size: g.prims.length ? 3 : 5, sizeAttenuation: false, vertexColors: !!g.attrs.Cd, color: g.attrs.Cd ? '#fff' : '#ffd23f' })));
     }
     for (const o of this.objects) this.scene.add(o);
+    // Keep the ground grid under the geometry so it never cuts through it.
+    this.grid.position.y = g.np ? Math.min(0, g.bounds.lo[1]) - 0.001 : 0;
   }
 
   frameAll() {
