@@ -7,6 +7,9 @@
     "kiln": "npm run start -w apps/kiln",
     "kiln:build": "npm run build -w apps/kiln",
     "kiln:mac": "npm run dist:mac -w apps/kiln",
-    "test": "node --test shared/test/*.test.js"
+    "test": "node --test shared/test/*.test.js",
+    "grain": "npm run start -w apps/grain",
+    "grain:build": "npm run build -w apps/grain",
+    "grain:mac": "npm run dist:mac -w apps/grain"
   }
 }

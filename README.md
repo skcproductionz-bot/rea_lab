@@ -8,12 +8,24 @@ shared/          engine and UI every app reuses
   nodes/         the procedural geometry node library
   ui/            three.js viewport, node network editor, settings panel, dark theme
   io/            OBJ, STL, GLB and ZIP writers
+  color/         colour grading maths, .cube LUTs and grade node types
+  timeline/      the editing timeline model (tracks, clips, cuts, trims, dissolves, audio mix)
   test/          engine tests (npm test)
 apps/
   kiln/          Kiln: node-based procedural 3D, in the spirit of Houdini (Electron desktop app)
+  grain/         Grain: video editing and colour grading, in the spirit of DaVinci Resolve (see apps/grain/README.md)
 ```
 
 Later apps (a modelling and animation app, a motion-graphics app, a video editor) go in `apps/` next to Kiln and import from `shared/`.
+
+## Run Grain (video editor)
+
+```sh
+npm install
+npm run grain
+```
+
+`npm run grain:mac` makes Grain.app. Details in [apps/grain/README.md](apps/grain/README.md).
 
 ## Run Kiln on your Mac
 

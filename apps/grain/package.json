@@ -1,0 +1,55 @@
+{
+  "name": "grain",
+  "productName": "Grain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Grain: a video editor and colour grading app.",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --format=esm --target=chrome130 --outdir=dist --entry-names=app --loader:.css=css --sourcemap",
+    "start": "npm run build && electron .",
+    "dist:mac": "npm run build && electron-builder --mac --arm64",
+    "dist:dir": "npm run build && electron-builder --dir"
+  },
+  "devDependencies": {
+    "@rea/shared": "*",
+    "electron": "45.7.0",
+    "electron-builder": "^26.0.0",
+    "esbuild": "^0.28.0",
+    "ffmpeg-static": "^5.3.0"
+  },
+  "build": {
+    "appId": "local.rea.grain",
+    "productName": "Grain",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "media.cjs",
+      "index.html",
+      "build/icon.png",
+      "dist/**/*",
+      "!dist/**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "../../node_modules/ffmpeg-static/ffmpeg",
+        "to": "ffmpeg"
+      }
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.video",
+      "identity": null,
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "icon": "build/icon.png"
+    }
+  }
+}

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grain</title>
+<link rel="stylesheet" href="dist/app.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Grain<b>.</b></h1>
+    <span id="file" class="file"></span>
+    <span class="sp"></span>
+    <nav class="pages" aria-label="Pages">
+      <button data-page="edit" class="on">Edit</button><button data-page="color">Color</button><button data-page="deliver">Deliver</button>
+    </nav>
+    <span class="sp"></span>
+    <button id="settingsBtn" title="Frame rate and resolution">Timeline settings</button>
+    <button id="helpBtn">How it works</button>
+  </header>
+
+  <main>
+    <!-- EDIT -->
+    <section id="pg-edit" class="page on">
+      <aside id="pool" aria-label="Media pool">
+        <div class="ph"><b>Media</b><span class="sp"></span><button id="importBtn">Import…</button></div>
+        <div id="poolList" class="pool-list"></div>
+        <p class="pool-empty">Import video, audio or stills, or drop files here. Drag a clip onto the timeline, or double-click it to add it to the end.</p>
+      </aside>
+      <div class="vslot" id="slot-edit"></div>
+      <aside id="inspector" aria-label="Inspector"><div class="ph"><b>Inspector</b></div><div id="insp" class="insp"></div></aside>
+      <div id="timeline"></div>
+    </section>
+
+    <!-- COLOR -->
+    <section id="pg-color" class="page">
+      <div class="vslot" id="slot-color"></div>
+      <div id="nodes" aria-label="Grade node tree"></div>
+      <div id="strip" aria-label="Clips"></div>
+      <div id="cbottom">
+        <div class="cpanel"><div class="ph"><b>Primaries</b><span id="which" class="dim"></span><span class="sp"></span><button id="lutBtn">Load LUT…</button><button id="copyGrade">Copy grade</button><button id="pasteGrade">Paste grade</button><button id="resetGrade">Reset grade</button></div><div id="wheels" class="wheels"></div></div>
+        <div class="cpanel"><div class="ph"><b>Curves</b></div><div id="curves"></div></div>
+        <div class="cpanel side"><div id="cptitle" class="pp-title"></div><div id="cparams" class="pp-body"></div></div>
+        <div class="cpanel"><div class="ph"><b>Scopes</b><span class="sp"></span><select id="scopeMode" aria-label="Scope"><option value="wave">Waveform</option><option value="parade">RGB parade</option><option value="vector">Vectorscope</option><option value="histogram">Histogram</option></select></div><canvas id="scope" width="360" height="256"></canvas></div>
+      </div>
+    </section>
+
+    <!-- DELIVER -->
+    <section id="pg-deliver" class="page">
+      <aside id="render" aria-label="Render settings">
+        <div class="ph"><b>Render settings</b></div>
+        <div class="form">
+          <label>File name<input id="rName" type="text" value="movie"></label>
+          <label>Format<select id="rCodec"><option value="h264">H.264 MP4 (plays everywhere)</option><option value="hevc">H.265 MP4 (smaller files)</option><option value="prores">ProRes 422 HQ MOV (for more editing)</option></select></label>
+          <label>Resolution<select id="rRes"></select></label>
+          <label>Quality<select id="rQual"><option value="16">High</option><option value="20" selected>Medium</option><option value="26">Small file</option></select></label>
+          <label>Range<select id="rRange"><option value="all">Whole timeline</option><option value="io">In to Out marks</option></select></label>
+          <label class="chk"><input id="rAudio" type="checkbox" checked> Include audio</label>
+          <button id="renderBtn" class="primary">Render…</button>
+          <div id="rProg" class="prog" hidden><div class="bar"><i></i></div><p></p><button id="rCancel">Cancel</button></div>
+          <p class="dim small" id="ffInfo"></p>
+        </div>
+      </aside>
+      <div class="vslot" id="slot-deliver"></div>
+    </section>
+  </main>
+</div>
+
+<div id="viewer" class="viewer">
+  <div class="vwrap"><canvas id="screen"></canvas><div id="vhud"></div></div>
+  <div class="transport">
+    <button data-v="prev" title="Previous cut (Up)" aria-label="Previous cut">⏮</button>
+    <button data-v="back" title="Back one frame (Left)" aria-label="Back one frame">◀︎</button>
+    <button data-v="play" class="play" title="Play or pause (Space)">Play</button>
+    <button data-v="fwd" title="Forward one frame (Right)" aria-label="Forward one frame">▶︎</button>
+    <button data-v="next" title="Next cut (Down)" aria-label="Next cut">⏭</button>
+    <span id="vtc" class="vtc">00:00:00:00</span>
+    <span class="sp"></span>
+    <button data-v="in" title="Mark in (I)">In</button><button data-v="out" title="Mark out (O)">Out</button>
+    <button data-v="loop" title="Loop playback">Loop</button>
+    <button data-v="bypass" title="Show the clip without its grade">Bypass grade</button>
+  </div>
+</div>
+
+<div id="settingsDlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="sT"><div>
+  <h3 id="sT">Timeline settings</h3>
+  <div class="form two">
+    <label>Frame rate<select id="sFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label>
+    <label>Width<input id="sW" type="number" min="16" max="8192" step="2"></label>
+    <label>Height<input id="sH" type="number" min="16" max="8192" step="2"></label>
+  </div>
+  <p class="dim">Grain sets these from the first video you import. Changing the frame rate keeps every clip's length in seconds.</p>
+  <p><button data-x="apply" class="primary">Apply</button> <button data-x="close">Cancel</button></p>
+</div></div>
+
+<div id="helpDlg" class="dlg" role="dialog" aria-modal="true" aria-labelledby="hT"><div>
+  <h3 id="hT">How Grain works</h3>
+  <p>Grain has three pages, like a film moving down a line: <b>Edit</b> to cut, <b>Color</b> to grade, <b>Deliver</b> to render a movie file.</p>
+  <h4>Edit</h4>
+  <ul>
+    <li>Import media, then drag it onto a track. Video and its sound land as two linked clips that move and cut together (hold Alt to grab just one).</li>
+    <li>Drag a clip to move it; it overwrites whatever it lands on. Drag a clip's edge to trim it. Turn on <b>Ripple</b> and trims and deletes close the gap.</li>
+    <li>Cmd+B cuts at the playhead; B is the blade tool. Cmd+T gives the selected clip a one second dissolve from the clip before it.</li>
+    <li>Keys: Space play, Left/Right one frame, Up/Down jump between cuts, I/O mark in and out, Delete removes, Shift+Delete ripple deletes, Cmd+scroll zooms.</li>
+  </ul>
+  <h4>Color</h4>
+  <ul>
+    <li>Each clip has its own grade, built as a small tree of nodes that runs left to right, starting from <b>Source</b>. The node with the yellow flag is the output.</li>
+    <li><b>Lift</b> moves the shadows, <b>Gamma</b> the midtones, <b>Gain</b> the highlights and <b>Offset</b> everything. Drag inside a wheel to tint, use the slider under it for brightness. Hold Shift for fine moves; double-click to reset.</li>
+    <li>Curves: click to add a point, drag to bend, double-click a point to remove it.</li>
+    <li>An <b>HSL Key</b> node picks one colour range (say, skin or sky) and corrects only that. A <b>LUT</b> node applies a .cube file. A <b>Mixer</b> blends two branches.</li>
+    <li>Scopes read the graded picture: Waveform shows brightness from left to right, the Vectorscope shows hue and saturation, with the skin-tone line drawn in.</li>
+  </ul>
+  <h4>Under the hood</h4>
+  <p>Every grade node is a colour-in, colour-out function, so Grain bakes each clip's whole tree into one 3D look-up table and the graphics card applies it to every pixel. Preview and render use the same table, so the render matches what you saw. Rendering draws each frame exactly, then FFmpeg encodes them and mixes the audio straight from your original files.</p>
+  <p><button data-x="close">Close</button></p>
+</div></div>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="dist/app.js"></script>
+</body>
+</html>
