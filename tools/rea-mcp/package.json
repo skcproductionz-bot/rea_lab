@@ -1,0 +1,18 @@
+{
+  "name": "@rea/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "rea-mcp: lets Claude Code (and the rea command line) drive Kiln, Lathe, Strobe and Grain through their control sockets.",
+  "type": "module",
+  "bin": {
+    "rea-mcp": "server.js",
+    "rea": "cli.js"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.1.0"
+  }
+}

@@ -2,6 +2,7 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
+const { startControl } = require('./dist/control.cjs'); // the control socket (shared/automation/control-server.cjs, bundled at build)
 
 let win = null;
 let doc = { path: null, dirty: false };
@@ -163,6 +164,8 @@ const focusedText = () => textFocused;
 app.whenReady().then(() => {
   buildMenu();
   createWindow();
+  // Control socket: scripts and Claude can drive Lathe (see shared/automation/README.md).
+  startControl({ app: 'lathe', version: app.getVersion(), getWindow: () => win, allowWrite: (p) => allowed.add(p), allowFolder: (d) => allowedDirs.add(d) });
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
 });
 app.on('before-quit', () => { quitting = true; });

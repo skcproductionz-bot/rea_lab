@@ -2,6 +2,7 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
+const { startControl } = require('./dist/control.cjs'); // the control socket (shared/automation/control-server.cjs, bundled at build)
 
 let win = null;
 let doc = { path: null, dirty: false };
@@ -140,6 +141,8 @@ app.whenReady().then(() => {
   if (!app.isPackaged && process.platform === 'darwin') app.dock?.setIcon(path.join(__dirname, 'build', 'icon.png'));
   buildMenu();
   createWindow();
+  // Control socket: scripts and Claude can drive Strobe (see shared/automation/README.md).
+  startControl({ app: 'strobe', version: app.getVersion(), getWindow: () => win, allowWrite: (p) => allowed.add(p), allowFolder: (d) => allowedDirs.add(d) });
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
 });
 app.on('before-quit', () => { quitting = true; });

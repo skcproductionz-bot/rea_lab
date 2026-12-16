@@ -13,6 +13,9 @@ import { View } from './view.js';
 import { bindSkin, jointSet } from './rig.js';
 import { toGLB, toSceneOBJ } from './exporters.js';
 import { buildDemo } from './demo.js';
+import { registerLatheAutomation } from './automation.js';
+import { edgeKey } from '../../../shared/mesh/polyops.js';
+import pkg from '../package.json';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -92,8 +95,8 @@ async function open() {
   inp.onchange = async () => { try { load(await inp.files[0].text()); history.reset(); dirty = false; updateTitle(); } catch (e) { toast('Could not open that file: ' + e.message); } };
   inp.click();
 }
-async function newScene(demo) {
-  if (!(await confirmDiscard())) return;
+async function newScene(demo, force = false) {
+  if (!force && !(await confirmDiscard())) return;
   scene = demo ? buildDemo() : new Scene();
   sel = []; comp = { mode: 'object', items: new Set() }; lastOp = null; filePath = null;
   rebuild(); view.frame([]); history.reset(); dirty = false; updateTitle(); commit();
@@ -288,6 +291,7 @@ function addGroup() {
 
 /* ---------- modelling ---------- */
 // Runs a mesh operation, remembering the mesh before it so the "Adjust last" slider can redo it with a new amount.
+let opAmount = null; // set by the control socket to run an operation with a given amount
 function runOp(name, label, param, fn) {
   const n = primary();
   if (!n || n.type !== 'mesh') return toast('Select a mesh first');
@@ -298,8 +302,9 @@ function runOp(name, label, param, fn) {
     n.mesh = geoToMesh(r.geo); comp.items = new Set(r.sel);
     return true;
   };
-  if (!apply(param.value)) return;
-  lastOp = { name, label, ...param, apply };
+  const value = opAmount ?? param.value;
+  if (!apply(value)) return;
+  lastOp = { name, label, ...param, value, apply };
   if (name === 'extrude') { tool = 'translate'; }
   view.updateMesh(n); refreshSelection(); commit();
 }
@@ -442,8 +447,9 @@ async function playblast() {
   $('pbDlg').classList.add('open');
 }
 let pbAbort = null;
-async function runPlayblast() {
-  const [w, h] = $('pbRes').value.split('x').map(Number), camId = $('pbCam').value;
+async function runPlayblast(toPath = null, size = null, cam = null) {
+  const [w, h] = size || $('pbRes').value.split('x').map(Number), camId = cam ?? $('pbCam').value;
+  let saved = null;
   play(false);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
@@ -465,13 +471,17 @@ async function runPlayblast() {
       onProgress: (p) => { $('pbProg').value = p; },
     });
     if (!pbAbort.signal.aborted) {
-      const p = await saveBytes('playblast.' + ext, [{ name: 'Video', extensions: [ext] }], new Uint8Array(await blob.arrayBuffer()), blob.type);
-      if (p) toast('Playblast saved');
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      // From the control socket: written to exactly the path given (the result says which format it holds).
+      const p = toPath ? (await native.writeFile(toPath, bytes), toPath)
+        : await saveBytes('playblast.' + ext, [{ name: 'Video', extensions: [ext] }], bytes, blob.type);
+      if (p) { toast('Playblast saved'); saved = { path: p, bytes: bytes.byteLength, format: ext }; }
     }
-  } catch (e) { toast('Playblast failed: ' + e.message); }
+  } catch (e) { toast('Playblast failed: ' + e.message); if (toPath) { r.dispose(); pbAbort = null; setFrame(prev); throw e; } }
   r.dispose(); pbAbort = null;
   setFrame(prev);
   $('pbDlg').classList.remove('open');
+  return saved;
 }
 
 /* ---------- outliner ---------- */
@@ -632,7 +642,7 @@ $('fps').addEventListener('change', (e) => { scene.fps = +e.target.value; commit
 document.querySelectorAll('[data-interp]').forEach((b) => b.addEventListener('click', () => { if (!graph.sel.size) return toast('Select keys in the graph editor first'); graph.setInterp(b.dataset.interp); }));
 $('geFrame').addEventListener('click', () => graph.frameAll());
 $('geDel').addEventListener('click', () => { const n = graph.deleteSelected(); if (!n) toast('Select keys in the graph editor first'); });
-$('pbGo').addEventListener('click', runPlayblast);
+$('pbGo').addEventListener('click', () => runPlayblast());
 document.querySelectorAll('.dlg [data-x="close"]').forEach((b) => b.addEventListener('click', () => { pbAbort?.abort(); b.closest('.dlg').classList.remove('open'); }));
 $('help').addEventListener('click', () => $('helpDlg').classList.add('open'));
 
@@ -687,3 +697,83 @@ native?.onBeforeClose(async () => !dirty || native.confirm('Close without saving
 })();
 
 window.__lathe = { toGLB, toSceneOBJ, recordCanvas, get scene() { return scene; }, get sel() { return sel; }, comp: () => comp, view, select, setMode, ops, COMMANDS, setFrame, graph, history };
+
+/* ---------- control socket: lets scripts and Claude drive Lathe (shared/automation) ---------- */
+function renameTo(n, name) { n.name = ''; n.name = scene.uniqueName(name); }
+registerLatheAutomation({
+  version: pkg.version, history, api: window.__lathe,
+  get scene() { return scene; },
+  sel: () => sel,
+  file: () => ({ path: filePath, dirty }),
+  add(kind, p) {
+    let n;
+    if (['cube', 'sphere', 'cylinder', 'plane', 'torus'].includes(kind)) n = scene.addPrimitive(kind);
+    else if (kind === 'camera') { n = scene.add('camera', 'camera1', { focal: p.focal ?? 35 }); if (!p.t && !p.r) cameraFromView(n); }
+    else n = scene.add(kind, kind + '1');
+    if (p.name) renameTo(n, p.name);
+    if (p.parent != null && p.parent !== '') { const par = scene.get(p.parent) || scene.nodes.find((x) => x.name === p.parent); if (!par) throw new Error(`No object called "${p.parent}"`); n.parent = par.id; }
+    for (const k of ['t', 'r', 's']) if (p[k]) n[k] = p[k].slice();
+    created(n);
+    return n;
+  },
+  set(n, p) {
+    const AX = ['x', 'y', 'z'];
+    for (const k of ['t', 'r', 's']) if (p[k]) p[k].forEach((v, i) => scene.setChannel(n, k + '.' + AX[i], v, { autoKey: !!p.key || autoKey }));
+    if (p.name) renameTo(n, p.name);
+    if (p.visible != null) n.vis = p.visible;
+    if (p.focal != null && n.type === 'camera') n.focal = p.focal;
+    if (p.parent !== undefined) {
+      const par = p.parent === '' || p.parent === null ? null : scene.get(p.parent) || scene.nodes.find((x) => x.name === p.parent);
+      if (p.parent && !par) throw new Error(`No object called "${p.parent}"`);
+      reparent([n.id], par ? par.id : null);
+    }
+    rebuild(); commit();
+    return n;
+  },
+  remove(ids) { const names = ids.map((id) => scene.get(id).name); scene.remove(ids); sel = sel.filter((id) => scene.get(id)); rebuild(); commit(); return names; },
+  duplicate(id) { const c = scene.duplicate(id); sel = [c.id]; comp = { mode: 'object', items: new Set() }; rebuild(); commit(); return c; },
+  select: (ids) => select(ids),
+  meshOp(n, p) {
+    if (n.type !== 'mesh') throw new Error(n.name + ' is not a mesh');
+    if (n.skin) throw new Error('Unbind ' + n.name + ' before editing its shape');
+    const onFaces = ['extrude', 'inset', 'deleteFaces'].includes(p.op);
+    const items = onFaces ? (p.faces || []) : (p.edges || []).map((e) => { const [a, b] = String(e).split('-').map(Number); return edgeKey(a, b); });
+    if (!items.length) throw new Error(onFaces ? 'Give faces: a list of face indices (see mesh.info)' : 'Give edges: a list like ["0-1"]');
+    if (onFaces && items.some((f) => !Number.isInteger(f) || f < 0 || f >= n.mesh.F.length)) throw new Error(`Face indices run from 0 to ${n.mesh.F.length - 1}`);
+    sel = [n.id]; comp = { mode: onFaces ? 'face' : 'edge', items: new Set(items) };
+    const before = n.mesh;
+    opAmount = p.amount ?? null;
+    try { ops[p.op](); } finally { opAmount = null; }
+    if (n.mesh === before) throw new Error(p.op + ' did not change the mesh. Check the faces or edges.');
+  },
+  bind(meshIds, rootId) { sel = [...meshIds, rootId]; comp = { mode: 'object', items: new Set() }; const before = scene.nodes.filter((x) => x.skin).length; bind(); return { bound: scene.nodes.filter((x) => x.skin).length - before }; },
+  unbind(ids) { sel = ids.slice(); unbind(); return { unbound: ids.length }; },
+  setKeys(ids, frame, chans) { if (frame != null) setFrame(frame); sel = ids.slice(); setKey(chans); return { frame: scene.frame, objects: ids.length, channels: chans }; },
+  deleteKeys(ids, frame) { setFrame(frame); sel = ids.slice(); let n = 0; for (const id of ids) for (const [, c] of scene.anim.withPrefix(id + '.')) if (c.remove(frame)) n++; if (n) { scene.settle(); setFrame(frame); renderCurves(); commit(); } return { deleted: n }; },
+  setFrame(f) { play(false); setFrame(Math.max(scene.start, Math.min(scene.end, f))); scene.settle(); },
+  setRange({ start, end, fps }) {
+    if (start != null) scene.start = start; if (end != null) scene.end = end; if (fps != null) scene.fps = fps;
+    if (scene.end <= scene.start) scene.end = scene.start + 1;
+    renderTimeline(); commit();
+    return { start: scene.start, end: scene.end, fps: scene.fps };
+  },
+  lookThrough: (id) => lookThrough(id),
+  newScene: (demo) => newScene(demo, true),
+  load(text, path) { load(text); filePath = path; history.reset(); dirty = false; updateTitle(); },
+  async save(path) {
+    scene.settle();
+    const p = path || filePath;
+    if (!p) throw new Error('This scene has no file yet. Pass path.');
+    await native.writeFile(p, serialize());
+    filePath = p; dirty = false; updateTitle();
+    return p;
+  },
+  async exportTo(format, path) {
+    const data = format === 'glb' ? await toGLB(scene) : toSceneOBJ(scene);
+    await native.writeFile(path, data);
+    return { path, bytes: typeof data === 'string' ? data.length : data.byteLength };
+  },
+  playblastTo: (path, w, h, camId) => runPlayblast(path, [w, h], camId),
+  frameView: () => view.frame(sel),
+  setTrace(on) { if (!!view.live !== on) toggleTrace(); return !!view.live; },
+});

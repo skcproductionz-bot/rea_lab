@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { Readable } = require('stream');
 const { spawn } = require('child_process');
 const M = require('./media.cjs');
+const { startControl } = require('./dist/control.cjs'); // the control socket (shared/automation/control-server.cjs, bundled at build)
 
 const ICON = path.join(__dirname, 'build', 'icon.png'); // Grain's own icon (the packaged .app gets it from electron-builder)
 let win = null;
@@ -251,6 +252,33 @@ app.whenReady().then(() => {
   registerProtocol();
   buildMenu();
   createWindow();
+  // Control socket: scripts and Claude can drive Grain (see shared/automation/README.md).
+  startControl({
+    app: 'grain', version: app.getVersion(), getWindow: () => win,
+    allowWrite: (p) => allowed.add(p),
+    // A project opened by path names its media; opening it is the say-so to read those files.
+    onOpen: (p, text) => { if (/\.grain$/i.test(p)) { try { for (const m of JSON.parse(text).media || []) { allowMedia(m.path); allowMedia(m.proxy); } } catch (e) { /* not JSON */ } } },
+    methods: {
+      'media.import': Object.assign(async ({ paths } = {}, { callPage }) => {
+        if (!Array.isArray(paths) || !paths.length) throw new Error('Give paths: a list of media files');
+        const abs = paths.map((p) => path.resolve(p.replace(/^~(?=\/)/, require('os').homedir())));
+        const infos = await probeAll(abs.filter((p) => M.kindOf(p)));
+        const skipped = abs.filter((p) => !M.kindOf(p));
+        return { ...(await callPage('media.add', { infos })), skipped };
+      }, {
+        description: 'Import video, audio or image files into the media pool by path. Returns the new media ids.',
+        params: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, description: 'Absolute paths (or ~/...)' } }, required: ['paths'] },
+      }),
+      'lut.load': Object.assign(async ({ path: p } = {}, { callPage }) => {
+        if (typeof p !== 'string' || !/\.cube$/i.test(p)) throw new Error('Give path: a .cube file');
+        const abs = path.resolve(p.replace(/^~(?=\/)/, require('os').homedir()));
+        return callPage('luts.add', { name: path.basename(abs), text: await fsp.readFile(abs, 'utf8') });
+      }, {
+        description: 'Load a .cube LUT from a path so grades can use it (color.addNode with type lut).',
+        params: { type: 'object', properties: { path: { type: 'string', description: 'Absolute path to a .cube file' } }, required: ['path'] },
+      }),
+    },
+  });
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
 });
 app.on('before-quit', () => { quitting = true; });

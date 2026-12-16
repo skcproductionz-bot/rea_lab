@@ -9,6 +9,8 @@ import { LUT_OPTIONS } from '../../../shared/color/color-nodes.js';
 import { Compositor, Player } from './player.js';
 import { TimelineUI, timecode } from './timeline-ui.js';
 import { ColorPage, bakeGrade, drawScope } from './color-ui.js';
+import { registerGrainAutomation } from './automation.js';
+import pkg from '../package.json';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -344,15 +346,21 @@ let rendering = null;
 $('renderBtn').onclick = async () => {
   if (!native) return toast('Rendering needs the desktop app');
   if (rendering) return;
-  const dur = T.duration(project);
-  if (!dur) return toast('The timeline is empty');
-  const r = $('rRange').value === 'io' && project.range ? project.range : { in: 0, out: dur };
-  const res = $('rRes').value, a = project.width / project.height;
-  const H = res === 'tl' ? project.height : +res, W = res === 'tl' ? project.width : evenize(H * a);
-  const codec = $('rCodec').value, ext = codec === 'prores' ? 'mov' : 'mp4';
+  if (!T.duration(project)) return toast('The timeline is empty');
+  const res = $('rRes').value, codec = $('rCodec').value, ext = codec === 'prores' ? 'mov' : 'mp4';
   const out = await native.saveDialog({ defaultName: ($('rName').value || 'movie') + '.' + ext, filters: [{ name: 'Movie', extensions: [ext] }] });
   if (!out) return;
-  const mix = $('rAudio').checked ? T.audioMix(project, r.in, r.out) : null;
+  await renderMovie({ out, codec, quality: +$('rQual').value, height: res === 'tl' ? null : +res, inout: $('rRange').value === 'io', audio: $('rAudio').checked });
+};
+// Renders the timeline with FFmpeg. Used by the Render button and by the control socket's render command.
+async function renderMovie({ out, codec = 'h264', quality = 20, height = null, inout = false, audio = true }) {
+  if (rendering) throw new Error('A render is already running');
+  const dur = T.duration(project);
+  if (!dur) throw new Error('The timeline is empty');
+  const r = inout && project.range ? project.range : { in: 0, out: dur };
+  const a = project.width / project.height;
+  const H = height ? evenize(height) : project.height, W = height ? evenize(H * a) : project.width;
+  const mix = audio ? T.audioMix(project, r.in, r.out) : null;
   const audioGraph = mix ? mix.filter : null;
   const audioInputs = mix ? mix.inputs.map((a) => ({ path: project.media.find((m) => m.id === a.media).path, ss: a.ss, t: a.t })) : [];
   player.pause();
@@ -362,7 +370,7 @@ $('renderBtn').onclick = async () => {
   const t0 = performance.now();
   let ok = false, log = '';
   try {
-    await native.exportStart({ width: W, height: H, fps: fpsArg(project.fps), codec, quality: +$('rQual').value, audioInputs, audioGraph, out });
+    await native.exportStart({ width: W, height: H, fps: fpsArg(project.fps), codec, quality, audioInputs, audioGraph, out });
     const target = comp.fbo(W, H), keep = player.frame;
     for (let f = r.in; f < r.out; f++) {
       if (rendering.cancel) break;
@@ -381,7 +389,8 @@ $('renderBtn').onclick = async () => {
   rendering = null; $('renderBtn').disabled = false; player.dirty = true;
   if (ok) { txt.innerHTML = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s. <button id="reveal">Show in Finder</button>`; $('reveal').onclick = () => native.reveal(out); toast('Rendered ' + out.split(/[\\/]/).pop()); }
   else txt.textContent = cancelled ? 'Render cancelled.' : 'Render failed: ' + log;
-};
+  return { ok, cancelled, path: out, width: W, height: H, frames: r.out - r.in, seconds: +((performance.now() - t0) / 1000).toFixed(1), log: ok ? undefined : log };
+}
 $('rCancel').onclick = () => { if (rendering) rendering.cancel = true; };
 
 /* ---------- timeline settings ---------- */
@@ -424,8 +433,8 @@ async function confirmDiscard() {
   if (!dirty || !project.clips.length) return true;
   return native ? native.confirm('You have unsaved changes. Discard them?') : true;
 }
-async function newProject() {
-  if (!(await confirmDiscard())) return;
+async function newProject(force = false) {
+  if (!force && !(await confirmDiscard())) return;
   loadData(T.newProject()); filePath = null; dirty = false; afterLoad(); history.reset(); updateTitle();
 }
 async function openProject() {
@@ -510,3 +519,51 @@ addEventListener('keydown', (e) => {
   requestAnimationFrame(() => timeline.fit());
 })();
 window.grain = { get project() { return project; }, player, timeline, color, comp, T, importMedia, setPage, addLUT, updateAllLUTs, commit, history };
+
+/* ---------- control socket: lets scripts and Claude drive Grain (shared/automation) ---------- */
+registerGrainAutomation({
+  version: pkg.version, T, player, timeline, history, luts, commit, setPage, addLUT, timecode, api: window.grain,
+  get project() { return project; },
+  page: () => page,
+  file: () => ({ path: filePath, dirty }),
+  importMedia,
+  edited() { player.dirty = true; timeline.render(); renderInspector(); commit(); },
+  gradeChanged(c) {
+    updateLUT(c); player.dirty = true;
+    if (page === 'color' && color.clip?.id === c.id) color.setClip(c);
+    renderStrip(); timeline.render(); commit();
+  },
+  setTimeline({ fps, width, height }) {
+    if (fps != null) {
+      const k = fps / project.fps;
+      if (k !== 1) for (const c of project.clips) for (const key of ['start', 'in', 'dur', 'trans', 'fadeIn', 'fadeOut']) c[key] = Math.round(c[key] * k);
+      if (k !== 1 && project.range) { project.range.in = Math.round(project.range.in * k); project.range.out = Math.round(project.range.out * k); }
+      project.fps = fps;
+    }
+    if (width) project.width = evenize(width);
+    if (height) project.height = evenize(height);
+    fitScreen(); timeline.render(); renderInspector(); commit();
+    return { fps: project.fps, width: project.width, height: project.height };
+  },
+  async exportLUTTo(c, path) {
+    if (!c.grade) throw new Error(c.id + ' has no grade yet');
+    const cube = toCube(bakeGrade(c.grade, luts, 33), 33, c.name || 'Grain grade');
+    await native.writeFile(path, cube);
+    return { path, bytes: cube.length };
+  },
+  renderTo: ({ path, codec = 'h264', quality = 'medium', height, range = 'all', audio = true }) => {
+    if (codec === 'prores' && !/\.mov$/i.test(path)) throw new Error('ProRes renders need a .mov path');
+    if (codec !== 'prores' && !/\.mp4$/i.test(path)) throw new Error('H.264 and H.265 renders need a .mp4 path');
+    return renderMovie({ out: path, codec, quality: { high: 16, medium: 20, small: 26 }[quality], height, inout: range === 'inout', audio });
+  },
+  newProject: () => newProject(true),
+  load(text, path) { loadData(JSON.parse(text)); filePath = path; dirty = false; afterLoad(); history.reset(); updateTitle(); timeline.fit(); },
+  async save(path) {
+    history.commit();
+    const p = path || filePath;
+    if (!p) throw new Error('This project has no file yet. Pass path.');
+    await native.writeFile(p, JSON.stringify(fileData()));
+    filePath = p; dirty = false; updateTitle();
+    return p;
+  },
+});

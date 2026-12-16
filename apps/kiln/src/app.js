@@ -8,6 +8,8 @@ import { NodeEditor } from '../../../shared/ui/node-editor.js';
 import { ParamPanel } from '../../../shared/ui/param-panel.js';
 import { toOBJ, toSTL, toGLB, zip } from '../../../shared/io/export.js';
 import { buildPreset } from './presets.js';
+import { registerKilnAutomation } from './automation.js';
+import pkg from '../package.json';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -74,8 +76,8 @@ function refresh() {
 }
 
 /* ---------- files ---------- */
-async function newScene(preset = 'blank') {
-  if (!(await confirmDiscard())) return;
+async function newScene(preset = 'blank', force = false) {
+  if (!force && !(await confirmDiscard())) return;
   buildPreset(graph, preset);
   filePath = null; dirty = false; firstShow = true;
   editor.rebuild(); panel.render(); refresh(); history.reset(); updateTitle();
@@ -131,10 +133,10 @@ async function exportAs(kind) {
   if (kind === 'stl') await saveBytes(n + '.stl', 'stl', toSTL(g));
 }
 // Cooks every frame and writes one OBJ per frame (into a folder on desktop, a zip on the web).
-async function exportSequence() {
-  const start = 1, end = +$('fend').value, keep = graph.ctx.frame, n = baseName(), files = [];
-  let folder = null;
-  if (native) { folder = await native.pickFolder(); if (!folder) return; }
+async function exportSequence(toFolder = null, from = 1, to = +$('fend').value) {
+  const start = from, end = to, keep = graph.ctx.frame, n = baseName(), files = [];
+  let folder = toFolder;
+  if (native && !folder) { folder = await native.pickFolder(); if (!folder) return; }
   for (let f = start; f <= end; f++) {
     graph.setFrame(f);
     const { result } = graph.cookDisplay();
@@ -145,7 +147,8 @@ async function exportSequence() {
   }
   graph.setFrame(keep); refresh();
   if (!folder) await saveBytes(n + '-frames.zip', 'zip', zip(files));
-  else toast(`Wrote ${end} frames to ${folder}`);
+  else toast(`Wrote ${end - start + 1} frames to ${folder}`);
+  return { folder, frames: end - start + 1 };
 }
 
 /* ---------- chrome ---------- */
@@ -209,3 +212,32 @@ catch (e) { buildPreset(graph, 'rocks'); editor.rebuild(); panel.render(); refre
 history.reset();
 updateTitle();
 window.kiln = { graph, viewport, editor, history, refresh, buildPreset, toOBJ, toSTL, toGLB, zip, setFrame };
+
+/* ---------- control socket: lets scripts and Claude drive Kiln (shared/automation) ---------- */
+registerKilnAutomation({
+  version: pkg.version, graph, editor, viewport, history, types: NODE_TYPES, categories: CATEGORIES, api: window.kiln,
+  changed: onChange, setFrame,
+  file: () => ({ path: filePath, dirty }),
+  getEnd: () => +$('fend').value,
+  setEnd: (e) => { $('fend').value = Math.max(2, e | 0); $('fend').onchange(); },
+  setTrace: (on) => { const b = $('vbar').querySelector('[data-v=trace]'); if (!!viewport.opts.trace !== on) b.click(); },
+  newScene: (preset) => newScene(preset, true),
+  load: (text, path) => { restore(text); filePath = path; dirty = false; firstShow = true; refresh(); history.reset(); updateTitle(); },
+  save: async (path) => {
+    history.commit();
+    const p = path || filePath;
+    if (!p) throw new Error('This scene has no file yet. Pass path.');
+    await native.writeFile(p, serialize());
+    filePath = p; dirty = false; updateTitle();
+    return p;
+  },
+  exportTo: async (format, path) => {
+    const { result: g, error } = graph.cookDisplay();
+    if (error) throw new Error('The displayed node failed: ' + error.message);
+    if (!g || !g.prims.length) throw new Error('The displayed node has no polygons to export');
+    const n = baseName(), data = format === 'glb' ? await toGLB(g, n) : format === 'obj' ? toOBJ(g, n) : toSTL(g);
+    await native.writeFile(path, data);
+    return { path, bytes: typeof data === 'string' ? data.length : data.byteLength, polygons: g.prims.length };
+  },
+  exportSequence: (folder, start = 1, end = +$('fend').value) => exportSequence(folder, start, end),
+});
