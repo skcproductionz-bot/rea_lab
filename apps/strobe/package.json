@@ -7,7 +7,7 @@
   "description": "Strobe: a 3D motion graphics tool with cloners, effectors, fields and keyframes.",
   "main": "main.cjs",
   "scripts": {
-    "build": "esbuild src/app.js --bundle --format=esm --target=chrome130 --outdir=dist --entry-names=app --loader:.css=css --sourcemap && esbuild ../../shared/automation/control-server.cjs --bundle --platform=node --format=cjs --outfile=dist/control.cjs --log-level=warning",
+    "build": "esbuild src/app.js --bundle --format=esm --target=chrome130 --outdir=dist --entry-names=app --loader:.css=css --sourcemap && esbuild ../../shared/automation/control-server.cjs --bundle --platform=node --format=cjs --outfile=dist/control.cjs --log-level=warning && esbuild ../../shared/io/optimize.js --bundle --platform=node --format=esm --outfile=dist/optimize.mjs --banner:js=\"import { createRequire as __reaRequire } from 'node:module'; const require = __reaRequire(import.meta.url);\" --log-level=warning",
     "start": "npm run build && electron .",
     "test": "node --test test/*.test.js",
     "dist:mac": "npm run build && electron-builder --mac --arm64",

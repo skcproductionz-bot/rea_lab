@@ -126,8 +126,8 @@ export function registerLatheAutomation(L) {
     },
     export: {
       description: 'Export the scene: GLB (meshes, skeleton, cameras and animation) or OBJ (still meshes).',
-      params: params({ format: S.oneOf(['glb', 'obj'], 'File format'), path: S.str('Absolute output path') }), writes: 'file',
-      run: ({ format, path }) => L.exportTo(format, path),
+      params: params({ format: S.oneOf(['glb', 'obj'], 'File format'), path: S.str('Absolute output path'), optimize: S.opt(S.oneOf(['off', 'clean', 'compact'], 'GLB size: clean (default, lossless, opens anywhere), compact (much smaller, for three.js and web viewers), off')) }), writes: 'file',
+      run: ({ format, path, optimize }) => L.exportTo(format, path, optimize),
     },
     playblast: {
       description: 'Record the animation to a video file (MP4 where the system supports it, else WebM) through a camera or the perspective view.',

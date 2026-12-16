@@ -61,6 +61,8 @@ ipcMain.handle('open-file', async (_e, { filters }) => {
   allowed.add(p);
   return { path: p, text: await fs.readFile(p, 'utf8') };
 });
+// Makes a GLB smaller with glTF-Transform (shared/io/optimize.js, bundled to dist/optimize.mjs at build). Writes nothing.
+ipcMain.handle('optimize-glb', async (_e, data, level) => (await import('./dist/optimize.mjs')).optimizeGLB(new Uint8Array(data), level));
 ipcMain.handle('write-file', async (_e, p, data) => {
   const ok = allowed.has(p) || [...allowedDirs].some((d) => path.dirname(p) === d);
   if (!ok) throw new Error('Strobe can only write to a place you chose in a dialog');
@@ -86,6 +88,7 @@ function buildMenu() {
         { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', click: () => send('saveAs') },
         { type: 'separator' },
         { label: 'Export GLB (this frame)…', accelerator: 'CmdOrCtrl+E', click: () => send('exportGLB') },
+        { label: 'Export Compact GLB (web viewers)…', click: () => send('exportGLBCompact') },
         {
           label: 'Examples', submenu: [
             { label: 'Wave grid', click: () => send('example', 'wave') },

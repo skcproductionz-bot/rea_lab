@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('native', {
   openFile: (opts) => ipcRenderer.invoke('open-file', opts),
   pickFolder: () => ipcRenderer.invoke('pick-folder'),
   writeFile: (path, data) => ipcRenderer.invoke('write-file', path, data),
+  optimizeGLB: (data, level) => ipcRenderer.invoke('optimize-glb', data, level),
   confirm: (message) => ipcRenderer.invoke('confirm', message),
   setDocument: (d) => ipcRenderer.send('set-document', d),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, action, arg) => cb(action, arg)),
