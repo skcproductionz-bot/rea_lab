@@ -12,6 +12,7 @@ import { Scene, CHANNELS, meshToGeo, geoToMesh } from './scene.js';
 import { View } from './view.js';
 import { bindSkin, jointSet } from './rig.js';
 import { toGLB, toSceneOBJ } from './exporters.js';
+import { optimizeGLB } from '../../../shared/io/optimize-client.js';
 import { buildDemo } from './demo.js';
 import { registerLatheAutomation } from './automation.js';
 import { edgeKey } from '../../../shared/mesh/polyops.js';
@@ -102,8 +103,9 @@ async function newScene(demo, force = false) {
   rebuild(); view.frame([]); history.reset(); dirty = false; updateTitle(); commit();
 }
 
-async function exportGLB() {
-  try { const p = await saveBytes('scene.glb', [{ name: 'GLB', extensions: ['glb'] }], await toGLB(scene), 'model/gltf-binary'); if (p) toast('Exported GLB with ' + (scene.anim.map.size ? 'animation, ' : '') + 'meshes, joints and cameras'); }
+async function exportGLB(level) {
+  if (typeof level !== 'string') level = 'clean'; // toolbar buttons pass a click event
+  try { const p = await saveBytes('scene.glb', [{ name: 'GLB', extensions: ['glb'] }], (await optimizeGLB(await toGLB(scene), level)).data, 'model/gltf-binary'); if (p) toast('Exported GLB with ' + (scene.anim.map.size ? 'animation, ' : '') + 'meshes, joints and cameras'); }
   catch (e) { toast('Export failed: ' + e.message); }
 }
 async function exportOBJ() { const p = await saveBytes('scene.obj', [{ name: 'OBJ', extensions: ['obj'] }], toSceneOBJ(scene), 'text/plain'); if (p) toast('Exported OBJ'); }
@@ -611,7 +613,7 @@ const COMMANDS = {
   jointTool: () => setJointTool(!jointTool), bind, unbind, parent: parentSelection, unparent: () => reparent(sel, null),
   setKey: () => setKey(), keyT: () => setKey(CHANNELS.slice(0, 3)), keyR: () => setKey(CHANNELS.slice(3, 6)), delKeys: deleteKeysHere,
   graph: () => { document.body.classList.toggle('nograph'); setTimeout(() => graph.draw(), 0); },
-  playblast, exportGLB, exportOBJ,
+  playblast, exportGLB, exportGLBCompact: () => exportGLB('compact'), exportOBJ,
 };
 document.querySelectorAll('[data-shelf]').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('[data-shelf]').forEach((x) => x.classList.toggle('on', x === b));
@@ -768,10 +770,11 @@ registerLatheAutomation({
     filePath = p; dirty = false; updateTitle();
     return p;
   },
-  async exportTo(format, path) {
-    const data = format === 'glb' ? await toGLB(scene) : toSceneOBJ(scene);
+  async exportTo(format, path, level = 'clean') {
+    const opt = format === 'glb' ? await optimizeGLB(await toGLB(scene), level) : null;
+    const data = opt ? opt.data : toSceneOBJ(scene);
     await native.writeFile(path, data);
-    return { path, bytes: typeof data === 'string' ? data.length : data.byteLength };
+    return { path, bytes: typeof data === 'string' ? data.length : data.byteLength, ...(opt && { optimize: opt.level, unoptimizedBytes: opt.before }) };
   },
   playblastTo: (path, w, h, camId) => runPlayblast(path, [w, h], camId),
   frameView: () => view.frame(sel),

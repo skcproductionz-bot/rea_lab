@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { optimizeGLB } from '../../../shared/io/optimize-client.js';
 import sansBold from 'three/examples/fonts/droid/droid_sans_bold.typeface.json';
 import sans from 'three/examples/fonts/droid/droid_sans_regular.typeface.json';
 import serifBold from 'three/examples/fonts/droid/droid_serif_bold.typeface.json';
@@ -472,14 +473,15 @@ async function saveBytes(defaultName, ext, data) {
   a.href = url; a.download = defaultName; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   return true;
 }
-async function exportGLB(toPath = null, at = frame) {
+async function exportGLB(toPath = null, at = frame, level = 'clean') {
   const r = new Evaluator(scene, at, caches).build();
   const strip = []; r.traverse((o) => { if (o.layers.mask !== 1 || o.isLight || o.isCamera) strip.push(o); });
   for (const o of strip) o.parent?.remove(o);
-  const data = new Uint8Array(await new GLTFExporter().parseAsync(r, { binary: true }));
+  const opt = await optimizeGLB(new Uint8Array(await new GLTFExporter().parseAsync(r, { binary: true })), level);
+  const data = opt.data;
   if (toPath) await native.writeFile(toPath, data); else await saveBytes(`${scene.render.prefix}-frame${at}.glb`, 'glb', data);
   disposeTree(r);
-  return { path: toPath, frame: at, bytes: data.byteLength };
+  return { path: toPath, frame: at, bytes: data.byteLength, optimize: opt.level, unoptimizedBytes: opt.before };
 }
 
 // Starts the orbit view near the scene camera but off to one side, so the camera's own icon is not in the way.
@@ -575,7 +577,7 @@ function duplicateSelected() {
 
 const actions = {
   new: () => newScene('blank'), open: openScene, save: () => saveScene(false), saveAs: () => saveScene(true),
-  renderStill, renderSeq: renderSequence, exportGLB, example: (n) => newScene(n),
+  renderStill, renderSeq: renderSequence, exportGLB: () => exportGLB(), exportGLBCompact: () => exportGLB(null, frame, 'compact'), example: (n) => newScene(n),
   undo: () => history.undo(), redo: () => history.redo(), help: () => $('helpDlg').classList.add('open'),
   play: () => togglePlay(), frame: frameSelection, duplicate: duplicateSelected, scene: () => app.select('scene', null),
 };
@@ -675,7 +677,7 @@ registerStrobeAutomation({
   setFrame: (f) => { togglePlay(false); setFrame(f); },
   renderStillTo: (path, at) => renderStill(path, at ?? frame),
   renderSequenceTo: (folder, start, end) => renderSequence(folder, start ?? scene.settings.start, end ?? scene.settings.end),
-  exportTo: (path, at) => exportGLB(path, at ?? frame),
+  exportTo: (path, at, level) => exportGLB(path, at ?? frame, level),
   newScene: async (preset) => { await newScene(preset, true); togglePlay(false); }, // stay on the first frame, so renders are predictable
   load(text, path) { restore(text); filePath = path; history.reset(); dirty = false; updateTitle(); },
   async save(path) {

@@ -9,7 +9,7 @@ shared/          engine and UI every app reuses
   mesh/          polygon modelling: extrude, inset, bevel, loop cut, edge loops
   anim/          keyframe curves (auto, flat, linear, step) and named animation channels
   ui/            three.js viewport, node network editor, settings panel, timeline, graph editor, dark theme
-  io/            OBJ, STL, GLB and ZIP writers, canvas-to-video playblast recorder
+  io/            OBJ, STL, GLB and ZIP writers, GLB optimiser (glTF-Transform), canvas-to-video playblast recorder
   render/        progressive GPU path tracer (BVH, physically based materials) used by Kiln, Lathe and Strobe
   color/         colour grading maths, .cube LUTs and grade node types
   timeline/      the editing timeline model (tracks, clips, cuts, trims, dissolves, audio mix)

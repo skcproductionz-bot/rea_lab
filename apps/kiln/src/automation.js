@@ -4,6 +4,7 @@
 import { exposeAutomation, params, S, findIn } from '../../../shared/automation/registry.js';
 
 const r4 = (x) => Math.round(x * 1e4) / 1e4;
+const OPTIMIZE = S.oneOf(['off', 'clean', 'compact'], 'GLB size: clean (default, lossless, opens anywhere), compact (much smaller, for three.js and web viewers), off');
 
 export function registerKilnAutomation(k) {
   const { graph, editor, types, categories } = k;
@@ -160,9 +161,9 @@ export function registerKilnAutomation(k) {
       run: async ({ path }) => ({ saved: await k.save(path) }),
     },
     export: {
-      description: 'Export the displayed geometry as GLB, OBJ or STL to a path.',
-      params: params({ format: S.oneOf(['glb', 'obj', 'stl'], 'File format'), path: S.str('Absolute output path') }), writes: 'file',
-      run: async ({ format, path }) => k.exportTo(format, path),
+      description: 'Export the displayed geometry as GLB, OBJ or STL to a path. GLBs are optimised (see optimize).',
+      params: params({ format: S.oneOf(['glb', 'obj', 'stl'], 'File format'), path: S.str('Absolute output path'), optimize: S.opt(OPTIMIZE) }), writes: 'file',
+      run: async ({ format, path, optimize }) => k.exportTo(format, path, optimize),
     },
     'export.sequence': {
       description: 'Cook every frame and write one OBJ per frame into a folder.',

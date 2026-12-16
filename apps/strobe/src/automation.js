@@ -129,9 +129,9 @@ export function registerStrobeAutomation(st) {
       run: ({ folder, start, end }) => st.renderSequenceTo(folder, start, end),
     },
     export: {
-      description: 'Export the scene at a frame as GLB.',
-      params: params({ path: S.str('Absolute output path ending in .glb'), frame: S.opt(S.int('Frame')) }), writes: 'file',
-      run: ({ path, frame }) => st.exportTo(path, frame),
+      description: 'Export the scene at a frame as GLB. Cloner copies share one mesh in compact mode, so big clones shrink a lot.',
+      params: params({ path: S.str('Absolute output path ending in .glb'), frame: S.opt(S.int('Frame')), optimize: S.opt(S.oneOf(['off', 'clean', 'compact'], 'GLB size: clean (default, lossless, opens anywhere), compact (much smaller, for three.js and web viewers), off')) }), writes: 'file',
+      run: ({ path, frame, optimize }) => st.exportTo(path, frame, optimize),
     },
     'scene.new': {
       description: 'Start a new scene without asking, empty or from an example.',

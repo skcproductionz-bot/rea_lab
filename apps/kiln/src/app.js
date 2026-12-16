@@ -7,6 +7,7 @@ import { Viewport } from '../../../shared/ui/viewport.js';
 import { NodeEditor } from '../../../shared/ui/node-editor.js';
 import { ParamPanel } from '../../../shared/ui/param-panel.js';
 import { toOBJ, toSTL, toGLB, zip } from '../../../shared/io/export.js';
+import { optimizeGLB } from '../../../shared/io/optimize-client.js';
 import { buildPreset } from './presets.js';
 import { registerKilnAutomation } from './automation.js';
 import pkg from '../package.json';
@@ -123,12 +124,12 @@ async function saveBytes(defaultName, ext, data) {
   const url = URL.createObjectURL(new Blob([data])), a = document.createElement('a');
   a.href = url; a.download = defaultName; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-async function exportAs(kind) {
+async function exportAs(kind, level = 'clean') {
   if (kind === 'seq') return exportSequence();
   const g = currentGeo();
   if (!g) return;
   const n = baseName();
-  if (kind === 'glb') await saveBytes(n + '.glb', 'glb', await toGLB(g, n));
+  if (kind === 'glb') await saveBytes(n + '.glb', 'glb', (await optimizeGLB(await toGLB(g, n), level)).data);
   if (kind === 'obj') await saveBytes(n + '.obj', 'obj', toOBJ(g, n));
   if (kind === 'stl') await saveBytes(n + '.stl', 'stl', toSTL(g));
 }
@@ -182,7 +183,7 @@ $('play').onclick = togglePlay;
 
 const actions = {
   new: () => newScene('blank'), open: openScene, save: () => saveScene(false), saveAs: () => saveScene(true),
-  exportGLB: () => exportAs('glb'), exportOBJ: () => exportAs('obj'), exportSTL: () => exportAs('stl'), exportSeq: () => exportAs('seq'),
+  exportGLB: () => exportAs('glb'), exportGLBCompact: () => exportAs('glb', 'compact'), exportOBJ: () => exportAs('obj'), exportSTL: () => exportAs('stl'), exportSeq: () => exportAs('seq'),
   undo: () => history.undo(), redo: () => history.redo(), addNode: () => editor.openMenuAtMouse(),
   frameAll: () => viewport.frameAll(), play: togglePlay, help: () => dlg('helpDlg', true),
   example: (name) => newScene(name),
@@ -231,13 +232,15 @@ registerKilnAutomation({
     filePath = p; dirty = false; updateTitle();
     return p;
   },
-  exportTo: async (format, path) => {
+  exportTo: async (format, path, level = 'clean') => {
     const { result: g, error } = graph.cookDisplay();
     if (error) throw new Error('The displayed node failed: ' + error.message);
     if (!g || !g.prims.length) throw new Error('The displayed node has no polygons to export');
-    const n = baseName(), data = format === 'glb' ? await toGLB(g, n) : format === 'obj' ? toOBJ(g, n) : toSTL(g);
+    const n = baseName();
+    const opt = format === 'glb' ? await optimizeGLB(await toGLB(g, n), level) : null;
+    const data = opt ? opt.data : format === 'obj' ? toOBJ(g, n) : toSTL(g);
     await native.writeFile(path, data);
-    return { path, bytes: typeof data === 'string' ? data.length : data.byteLength, polygons: g.prims.length };
+    return { path, bytes: typeof data === 'string' ? data.length : data.byteLength, polygons: g.prims.length, ...(opt && { optimize: opt.level, unoptimizedBytes: opt.before }) };
   },
   exportSequence: (folder, start = 1, end = +$('fend').value) => exportSequence(folder, start, end),
 });

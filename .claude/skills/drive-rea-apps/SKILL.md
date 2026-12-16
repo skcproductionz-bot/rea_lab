@@ -25,6 +25,7 @@ The `rea` MCP server talks to the four apps over a local control socket. Kiln is
 
 - Output paths must be absolute or start with `~/`. Folders are created as needed.
 - Save the document (`document.save` with a path) when the user will want to reopen the work. Say where every file went.
+- GLB exports from Kiln, Lathe and Strobe are optimised. `optimize` is `clean` by default (lossless, opens anywhere), or `compact` (much smaller, for three.js and web viewers; some desktop apps can't read it), or `off`. See `shared/io/README.md`.
 - Grain reads media by path: `media.import` with `paths`, then `clips.place` with the media ids it returns.
 
 ## Per-app notes

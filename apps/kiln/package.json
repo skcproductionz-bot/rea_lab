@@ -6,7 +6,7 @@
   "description": "Kiln: a node-based procedural 3D tool.",
   "main": "main.cjs",
   "scripts": {
-    "build": "esbuild src/app.js --bundle --format=esm --target=chrome130 --outdir=dist --entry-names=app --loader:.css=css --sourcemap && esbuild ../../shared/automation/control-server.cjs --bundle --platform=node --format=cjs --outfile=dist/control.cjs --log-level=warning",
+    "build": "esbuild src/app.js --bundle --format=esm --target=chrome130 --outdir=dist --entry-names=app --loader:.css=css --sourcemap && esbuild ../../shared/automation/control-server.cjs --bundle --platform=node --format=cjs --outfile=dist/control.cjs --log-level=warning && esbuild ../../shared/io/optimize.js --bundle --platform=node --format=esm --outfile=dist/optimize.mjs --banner:js=\"import { createRequire as __reaRequire } from 'node:module'; const require = __reaRequire(import.meta.url);\" --log-level=warning",
     "start": "npm run build && electron .",
     "dist:mac": "npm run build && electron-builder --mac --arm64",
     "dist:dir": "npm run build && electron-builder --dir"

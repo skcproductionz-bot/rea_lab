@@ -23,5 +23,8 @@
     "test": "node --test shared/test/*.test.js apps/lathe/test/*.test.js apps/strobe/test/*.test.js tools/rea-mcp/test/*.test.js",
     "rea": "node tools/rea-mcp/cli.js",
     "rea-mcp": "node tools/rea-mcp/server.js"
+  },
+  "devDependencies": {
+    "gltf-validator": "^2.0.0-dev.3.10"
   }
 }
