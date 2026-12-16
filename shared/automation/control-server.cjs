@@ -38,11 +38,13 @@ function resolveOut(p, what) {
  *   allowFolder(d)  lets the page write files directly inside folder d
  *   onOpen(p, text) called before a document opened by path is handed to the page (Grain allows its media)
  *   methods      extra main-process methods: { name: async (params, ctx) => result }, ctx.callPage(method, params)
+ *   quit         quits the app without the unsaved-changes question (for app.quit and headless runs)
  * Returns { port, file, close() } or null when turned off.
  */
 function startControl(opts) {
   if (process.env.REA_CONTROL === '0') return null;
   const { app, version = '0', getWindow, allowWrite = () => {}, allowFolder = () => {}, onOpen, methods = {}, log = () => {} } = opts;
+  const quit = opts.quit || (() => process.exit(0));
   const token = crypto.randomBytes(24).toString('hex');
   const dir = controlDir();
   const file = path.join(dir, app + '.json');
@@ -90,8 +92,10 @@ function startControl(opts) {
     ping: async () => ({ pong: true, app }),
     'app.info': async () => {
       const w = getWindow();
-      return { app, version, pid: process.pid, platform: process.platform, window: !!(w && !w.isDestroyed()), title: w && !w.isDestroyed() ? w.getTitle() : null };
+      return { app, version, pid: process.pid, platform: process.platform, headless: isHeadless(), window: !!(w && !w.isDestroyed()), title: w && !w.isDestroyed() ? w.getTitle() : null };
     },
+    // Quits the app without the unsaved-changes question. The reply goes out first.
+    'app.quit': async () => { setTimeout(quit, 50); return { quitting: true }; },
     'app.focus': async () => { const w = getWindow(); if (!w) throw fail('The app window is closed', 'no_window'); if (w.isMinimized()) w.restore(); w.show(); w.focus(); return { ok: true }; },
     // A PNG of the whole window, scaled down to maxWidth (default 1280) so it stays small.
     'app.screenshot': async ({ maxWidth = 1280 } = {}) => {
@@ -133,6 +137,7 @@ function startControl(opts) {
       const main = [
         { name: 'app.info', description: 'App name, version, process id and window title.', params: { type: 'object', properties: {} } },
         { name: 'app.focus', description: 'Bring the app window to the front.', params: { type: 'object', properties: {} } },
+        { name: 'app.quit', description: 'Quit the app now, without asking about unsaved changes.', params: { type: 'object', properties: {} } },
         { name: 'app.screenshot', description: 'A PNG of the app window (base64), to check what the app shows.', params: { type: 'object', properties: { maxWidth: { type: 'number', description: 'Scale down to this width in pixels (default 1280).' } } } },
         { name: 'script.run', description: 'Run JavaScript inside the app. `api` holds api.call(command, params) and the app internals; return a JSON value.', params: { type: 'object', properties: { code: { type: 'string', description: 'Body of an async function.' } }, required: ['code'] } },
         { name: 'document.open', description: 'Open a document from a path on disk, without asking.', params: { type: 'object', properties: { path: { type: 'string', description: 'Absolute path, or one starting with ~/.' } }, required: ['path'] } },
@@ -191,7 +196,19 @@ function startControl(opts) {
     try { const cur = JSON.parse(fs.readFileSync(file, 'utf8')); if (cur.pid === process.pid) fs.unlinkSync(file); } catch (e) { /* gone */ }
   }
   process.once('exit', close);
+
+  // A headless app started by `rea batch` quits by itself if the batch process goes away.
+  const parent = Number(process.env.REA_PARENT_PID);
+  if (parent > 0) {
+    const timer = setInterval(() => {
+      try { process.kill(parent, 0); } catch (e) { if (e.code !== 'EPERM') { clearInterval(timer); log('control: the batch that started me is gone, quitting'); quit(); } }
+    }, 2000);
+    timer.unref?.();
+  }
   return handle;
 }
 
-module.exports = { startControl, controlDir };
+// Headless: no visible window (started with --headless, or REA_HEADLESS=1). Used by `rea batch`.
+function isHeadless() { return process.argv.includes('--headless') || process.env.REA_HEADLESS === '1'; }
+
+module.exports = { startControl, controlDir, isHeadless };

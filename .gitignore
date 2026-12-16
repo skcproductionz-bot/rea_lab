@@ -3,3 +3,5 @@ dist/
 release/
 .DS_Store
 *.log
+tools/rea-mcp/examples/out/
+tools/rea-mcp/examples/footage/

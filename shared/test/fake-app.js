@@ -7,7 +7,7 @@ import { exposeAutomation, params, S } from '../automation/registry.js';
 const require = createRequire(import.meta.url);
 const { startControl } = require('../automation/control-server.cjs');
 
-export function startFakeApp({ app = 'kiln', commands, allowed = new Set(), folders = new Set(), methods } = {}) {
+export function startFakeApp({ app = 'kiln', commands, allowed = new Set(), folders = new Set(), methods, onQuit = () => {} } = {}) {
   const window = {};
   const ctx = vm.createContext({ window, requestAnimationFrame: (f) => setTimeout(f, 0), JSON, Promise, Error, String });
   globalThis.window = window;
@@ -22,7 +22,7 @@ export function startFakeApp({ app = 'kiln', commands, allowed = new Set(), fold
       capturePage: async () => ({ getSize: () => ({ width: 10, height: 5 }), resize() { return this; }, toPNG: () => Buffer.from('png!') }),
     },
   };
-  const handle = startControl({ app, version: '9.9.9', getWindow: () => win, allowWrite: (p) => allowed.add(p), allowFolder: (d) => folders.add(d), methods });
+  const handle = startControl({ app, version: '9.9.9', getWindow: () => win, allowWrite: (p) => allowed.add(p), allowFolder: (d) => folders.add(d), methods, quit: () => { handle.close(); onQuit(); } });
   return { handle, win, window, allowed, folders };
 }
 

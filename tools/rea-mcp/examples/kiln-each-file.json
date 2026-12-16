@@ -1,0 +1,10 @@
+{
+  "vars": { "files": "out/kiln/*.kiln" },
+  "app": "kiln",
+  "steps": [
+    { "each": "${files}", "as": "scene", "steps": [
+      { "open": "${scene}" },
+      { "call": "export", "params": { "format": "obj", "path": "out/kiln-obj/${scene_stem}.obj" } }
+    ] }
+  ]
+}

@@ -8,6 +8,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { Apps, APPS, discover } from './client.js';
 import { launch } from './launch.js';
+import { runBatch } from './batch.js';
 
 const apps = new Apps();
 const server = new McpServer({ name: 'rea', version: '0.1.0' }, {
@@ -79,6 +80,19 @@ server.registerTool('rea_screenshot', {
 }, safe(async ({ app, maxWidth }) => {
   const r = await apps.call(app, 'app.screenshot', { maxWidth: maxWidth || 1280 });
   return { content: [{ type: 'image', data: r.data, mimeType: r.mime }, { type: 'text', text: `${app} window, ${r.width}×${r.height}` }] };
+}));
+
+server.registerTool('rea_batch', {
+  title: 'Run a batch job with no window',
+  description: 'Run a job in a fresh copy of an app with no window (a copy the user has open is left alone), then quit it. Good for renders and exports that take a while, or the same steps over many files. A job is {"app":"kiln","steps":[...]} or {"jobs":[...]}. Steps: {"call":"export","params":{...}}, {"open":"file.kiln"}, {"script":"return ..."}, {"screenshot":"out.png"}, {"each":"shots/*.kiln","as":"shot","steps":[...]}. ${name} in strings is filled from vars (built in: jobDir, cwd, home, date; in a loop: shot, shot_name, shot_stem, shot_index). Output paths must be absolute or start with ~/ unless baseDir is given.',
+  inputSchema: {
+    job: z.record(z.string(), z.any()).describe('The job, as described above'),
+    vars: z.record(z.string(), z.string()).optional().describe('Values for ${name} in the job'),
+    baseDir: z.string().optional().describe('Folder that relative paths in the job are taken from'),
+  },
+}, safe(async ({ job, vars, baseDir }) => {
+  const report = await runBatch(job, { vars: vars || {}, baseDir: baseDir || process.cwd() });
+  return report.ok ? text(report) : { isError: true, content: [{ type: 'text', text: JSON.stringify(report, null, 2).slice(0, 60000) }] };
 }));
 
 const transport = new StdioServerTransport();

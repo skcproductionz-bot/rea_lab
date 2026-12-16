@@ -11,14 +11,14 @@ export const controlDir = () => process.env.REA_CONTROL_DIR || path.join(os.home
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-// Reads ~/.rea/control/*.json. Files left behind by a crashed app (dead pid) are skipped.
-export function discover() {
+// Reads ~/.rea/control/*.json (or another folder, as rea batch uses). Files left behind by a crashed app (dead pid) are skipped.
+export function discover(dir = controlDir()) {
   let names = [];
-  try { names = fs.readdirSync(controlDir()).filter((f) => f.endsWith('.json')); } catch (e) { return []; }
+  try { names = fs.readdirSync(dir).filter((f) => f.endsWith('.json')); } catch (e) { return []; }
   const out = [];
   for (const f of names) {
     try {
-      const info = JSON.parse(fs.readFileSync(path.join(controlDir(), f), 'utf8'));
+      const info = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
       if (info.port && info.token && alive(info.pid)) out.push(info);
     } catch (e) { /* half-written or foreign file */ }
   }
@@ -75,10 +75,10 @@ export class AppConnection {
 
 // Keeps one connection per app and reconnects when the app restarts (new port or token).
 export class Apps {
-  constructor() { this.conns = new Map(); }
-  list() { return discover(); }
+  constructor(dir) { this.dir = dir; this.conns = new Map(); }
+  list() { return discover(this.dir); }
   async get(app) {
-    const info = discover().find((i) => i.app === app);
+    const info = this.list().find((i) => i.app === app);
     if (!info) throw new Error(`${app} is not open. Launch it first (rea_launch, or npm run ${app} in the repo).`);
     const c = this.conns.get(app);
     if (c && c.sock && c.info.port === info.port && c.info.token === info.token) return c;

@@ -1,0 +1,11 @@
+{
+  "vars": { "out": "out/kiln" },
+  "app": "kiln",
+  "steps": [
+    { "each": ["rocks", "tower", "fountain"], "as": "preset", "steps": [
+      { "call": "scene.new", "params": { "preset": "${preset}" } },
+      { "call": "export", "params": { "format": "glb", "path": "${out}/${preset}.glb" } },
+      { "call": "document.save", "params": { "path": "${out}/${preset}.kiln" } }
+    ] }
+  ]
+}
