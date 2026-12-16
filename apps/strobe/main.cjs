@@ -6,6 +6,7 @@ const fs = require('fs/promises');
 let win = null;
 let doc = { path: null, dirty: false };
 let allowClose = false;
+let quitting = false; // Cmd+Q: once the unsaved-changes check lets the window close, finish quitting
 
 function send(action, arg) { win?.webContents.send('menu', action, arg); }
 
@@ -26,7 +27,8 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
-ipcMain.on('close-ok', () => { allowClose = true; win?.close(); });
+ipcMain.on('close-ok', () => { allowClose = true; win?.close(); if (quitting) app.quit(); });
+ipcMain.on('close-cancel', () => { quitting = false; });
 ipcMain.on('set-document', (_e, d) => {
   doc = d;
   if (!win) return;
@@ -140,4 +142,5 @@ app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
 });
+app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

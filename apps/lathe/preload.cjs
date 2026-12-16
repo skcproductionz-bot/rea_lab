@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('native', {
   confirm: (message) => ipcRenderer.invoke('confirm', message),
   setDocument: (d) => ipcRenderer.send('set-document', d),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, action, arg) => cb(action, arg)),
-  onBeforeClose: (check) => ipcRenderer.on('before-close', async () => { if (await check()) ipcRenderer.send('close-ok'); }),
+  onBeforeClose: (check) => ipcRenderer.on('before-close', async () => { if (await check()) ipcRenderer.send('close-ok'); else ipcRenderer.send('close-cancel'); }),
 });
 
 const isText = (el) => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|number|search)$/.test(el.type)));
