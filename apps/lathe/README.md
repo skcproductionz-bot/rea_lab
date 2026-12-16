@@ -24,7 +24,7 @@ On a Mac, `npm run lathe:mac` builds `Lathe.app` into `apps/lathe/release/` as a
 | Rigging | Joint tool (click to place a chain), bind skin with automatic weights, unbind |
 | Animation | Set key (S), auto key, a timeline with key ticks, a graph editor with Auto, Flat, Linear and Step tangents, play and step |
 | Cameras | Add a camera from the view, set the focal length, look through it |
-| Output | Playblast to MP4 (or WebM), GLB export with meshes, skeleton, skin weights, cameras and animation, OBJ export |
+| Output | **Render view** (V) path-traces the viewport for film-quality light and shadows. Playblast to MP4 (or WebM), GLB export with meshes, skeleton, skin weights, cameras and animation, OBJ export |
 
 ## How it works
 
@@ -34,6 +34,8 @@ On a Mac, `npm run lathe:mac` builds `Lathe.app` into `apps/lathe/release/` as a
 - **Keys and curves.** A key is a frame and a value. Between two keys, Lathe draws a smooth curve from each key's slope (a cubic Hermite spline). "Auto" picks slopes that never overshoot, "Flat" eases in and out, "Linear" draws straight lines and "Step" holds until the next key. See `shared/anim/curves.js`.
 - **Playblast.** Lathe renders every frame through the chosen camera into a hidden canvas and records it with the browser's video encoder, at the scene's frame rate.
 - **GLB.** Lathe rebuilds the scene as three.js objects, samples every animated object once per frame, and writes them out with three.js's glTF exporter. The result passes the official glTF validator, and opens in Unity, Unreal, Godot and Blender.
+
+- **Render view.** The shared path tracer (`shared/render/`) reads the same three.js scene the viewport draws, skipping helpers on layer 1, and refines the image while the camera holds still.
 
 ## Not yet
 

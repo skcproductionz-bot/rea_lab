@@ -31,7 +31,7 @@ npm run strobe
 | Fields | Sphere, box, linear ramp and noise, with soft edges and invert. Fields are objects you can move and animate. |
 | Animation | A key diamond on every setting, autokey, smooth / eased / linear / hold keys, a timeline you can scrub, and draggable keys. |
 | Look | Physically based materials (metal, roughness, clear coat, glass, glow), point, spot, sun and area lights with soft shadows, studio reflections, haze, a floor that can catch only shadows. |
-| Output | Render one frame or every frame to PNG at any size, 2× supersampled, optionally with a transparent background. Export the current frame as GLB. Save scenes as `.strobe` files; an autosave is kept too. |
+| Output | Render one frame or every frame to PNG at any size, 2× supersampled or path traced for film-quality light, optionally with a transparent background. **Render view** (P) previews the path tracer in the viewport. Export the current frame as GLB. Save scenes as `.strobe` files; an autosave is kept too. |
 
 Open **Examples** in the top bar to see each part working: a wave grid with a moving hot spot, a 3D title reveal, a glowing spiral and spikes scattered on a planet.
 
@@ -47,7 +47,7 @@ Open **Examples** in the top bar to see each part working: a wave grid with a mo
 
 **Sweep carries a frame along the path.** The path is sampled evenly, and a sideways direction is carried from point to point by the smallest turn (parallel transport), so the profile never flips. Start and Grow cut the path, which is how you draw a sweep on over time.
 
-**Rendering uses a second, off-screen renderer** at the render size (twice the size for High quality, then scaled down for clean edges) and looks through the first visible Camera object.
+**Rendering uses a second, off-screen renderer** at the render size (twice the size for High quality, then scaled down for clean edges) and looks through the first visible Camera object. With Quality set to Path traced, it hands the scene to the shared path tracer in `shared/render/` instead, which averages hundreds of light paths per pixel for real soft shadows, bounced light, reflections and glass.
 
 ## Code map
 

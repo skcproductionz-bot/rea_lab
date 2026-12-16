@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { buildObjects, meshGeometry, applyLocal, focalToFov, bindSkins } from './build.js';
 import { edgeKey, parseEdge } from '../../../shared/mesh/polyops.js';
+import { LiveTrace } from '../../../shared/render/pathtracer.js';
 
 const HELPER = 1;
 const helperize = (o) => { o.traverse((c) => c.layers.set(HELPER)); return o; };
@@ -52,7 +53,23 @@ export class View {
   render() {
     const cam = this.activeCamera();
     if (cam !== this.camera) { cam.aspect = this.camera.aspect; cam.updateProjectionMatrix(); cam.layers.disable(HELPER); }
+    if (this.live && this.live.render(this.three, cam)) return;
     this.renderer.render(this.three, cam);
+  }
+
+  // Path-traced preview of the view. Helpers live on layer 1, so the tracer leaves them out automatically.
+  setTrace(on) {
+    if (on && !this.live) {
+      try { this.live = new LiveTrace(this.renderer); } catch (e) { this.onTraceStatus?.(`Path tracing is not available here: ${e.message}`); return false; }
+      this.live.onStatus = (t) => this.onTraceStatus?.(t);
+      if (!this.ground) {
+        this.ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#5b646a', roughness: 0.9 }));
+        this.ground.position.y = -0.001;
+        this.three.add(this.ground);
+      }
+    } else if (!on && this.live) { this.live.dispose(); this.live = null; this.onTraceStatus?.(''); }
+    if (this.ground) this.ground.visible = !!this.live;
+    return !!this.live;
   }
   lookThrough(id) {
     this.looking = id && this.map.get(id) ? id : null;
@@ -155,6 +172,7 @@ export class View {
       grp.add(new THREE.Mesh(f, new THREE.MeshBasicMaterial({ color: ACC, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })));
     }
     o.add(helperize(grp));
+    grp.userData.noTrace = true;
     this.overlay = grp;
   }
 
