@@ -22,6 +22,7 @@ apps/
   grain/         Grain: video editing and colour grading, in the spirit of DaVinci Resolve (Electron desktop app)
 tools/
   rea-mcp/       MCP server and `rea` command line: Claude Code drives the apps through it
+  ci/            headless smoke test that CI runs
 ```
 
 ## Let Claude drive the apps
@@ -99,3 +100,9 @@ On Windows the same `npm run strobe` works; to make an installer run `npx electr
 ```sh
 npm test
 ```
+
+GitHub Actions runs the tests on every push and pull request, builds all four apps, and starts each one headless to check it can still be driven (`.github/workflows/ci.yml`). To get Mac `.dmg` files without building them yourself, open the **Actions** tab, pick **Mac apps**, and click **Run workflow** (or push a tag like `v0.3.0`). The files appear under the run's **Artifacts**.
+
+## Working with Claude Code
+
+`CLAUDE.md` tells Claude how this repo is laid out and the project's rules. Two project skills in `.claude/skills/` teach it how to drive the apps (`drive-rea-apps`) and how to add a new command to an app (`add-rea-command`).

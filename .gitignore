@@ -5,3 +5,4 @@ release/
 *.log
 tools/rea-mcp/examples/out/
 tools/rea-mcp/examples/footage/
+tools/ci/out/

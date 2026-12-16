@@ -1,0 +1,40 @@
+# Builds the four Mac apps (Apple silicon, unsigned .dmg files).
+# Runs when you push a tag like v0.3.0, or by hand from the Actions tab (Run workflow).
+# Download the .dmg files from the run's page, under Artifacts.
+name: Mac apps
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [kiln, lathe, strobe, grain]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build ${{ matrix.app }}.dmg
+        working-directory: apps/${{ matrix.app }}
+        # --publish never: only build, never upload a release on its own.
+        run: npm run build && npx electron-builder --mac --arm64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.app }}-mac
+          path: apps/${{ matrix.app }}/release/*.dmg
+          if-no-files-found: error
+          retention-days: 30

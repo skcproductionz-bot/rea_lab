@@ -1,0 +1,46 @@
+# Runs on every push and pull request: the unit tests, a build of all four apps,
+# and a smoke test that starts each app headless and drives it through the control socket.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Build all four apps
+        run: |
+          npm run kiln:build
+          npm run lathe:build
+          npm run strobe:build
+          npm run grain:build
+      - name: Smoke test (each app headless)
+        run: xvfb-run -a --server-args="-screen 0 1600x1000x24" tools/ci/smoke.sh
+      - name: Keep the smoke test's pictures
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: smoke-test-output
+          path: tools/ci/out/
+          if-no-files-found: ignore
+          retention-days: 7
