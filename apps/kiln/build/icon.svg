@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#173038"/><stop offset="1" stop-color="#0b1215"/>
+    </linearGradient>
+    <linearGradient id="wire" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3fd0c9"/><stop offset="1" stop-color="#9ff0ea"/>
+    </linearGradient>
+  </defs>
+  <!-- macOS icon grid: 824px rounded square centred in 1024 -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="3"/>
+  <!-- faceted procedural peak: low-poly hill built from triangles -->
+  <g stroke="#0b1215" stroke-width="6" stroke-linejoin="round">
+    <polygon points="512,250 330,560 512,610" fill="#3fd0c9"/>
+    <polygon points="512,250 512,610 700,545" fill="#24928d"/>
+    <polygon points="330,560 210,700 512,700 512,610" fill="#2bb0aa"/>
+    <polygon points="512,610 512,700 814,700 700,545" fill="#1a6f6b"/>
+    <polygon points="700,545 814,700 790,610" fill="#155956"/>
+    <polygon points="330,560 230,640 210,700" fill="#36c2bb"/>
+  </g>
+  <!-- node wire flowing into the peak, with the yellow display flag -->
+  <path d="M250 800 C380 800 400 760 512 760 S650 800 760 800" fill="none" stroke="url(#wire)" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="250" cy="800" r="30" fill="#3fd0c9" stroke="#e6fffd" stroke-width="8"/>
+  <circle cx="774" cy="800" r="40" fill="#ffd23f"/>
+</svg>
