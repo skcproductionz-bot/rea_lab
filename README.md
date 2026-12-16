@@ -13,13 +13,20 @@ shared/          engine and UI every app reuses
   render/        progressive GPU path tracer (BVH, physically based materials) used by Kiln, Lathe and Strobe
   color/         colour grading maths, .cube LUTs and grade node types
   timeline/      the editing timeline model (tracks, clips, cuts, trims, dissolves, audio mix)
+  automation/    the control socket every app opens, so scripts and Claude can drive it
   test/          engine tests (npm test)
 apps/
   kiln/          Kiln: node-based procedural 3D, in the spirit of Houdini (Electron desktop app)
   lathe/         Lathe: modelling, rigging and animation, in the spirit of Maya (Electron desktop app)
   strobe/        Strobe: 3D motion graphics with cloners, effectors, fields and keyframes (Electron desktop app)
   grain/         Grain: video editing and colour grading, in the spirit of DaVinci Resolve (Electron desktop app)
+tools/
+  rea-mcp/       MCP server and `rea` command line: Claude Code drives the apps through it
 ```
+
+## Let Claude drive the apps
+
+Open an app, start Claude Code in this folder, and ask in plain words ("In Kiln, scatter rocks on a hill and export a GLB to my Desktop"). Claude finds the `rea` MCP server through `.mcp.json`, reads each app's command list, makes the change, and takes a screenshot to check it. Each app opens a local control socket on start (127.0.0.1 only, with a password file in `~/.rea/control/`); `REA_CONTROL=0` turns it off. Setup and examples: [tools/rea-mcp/README.md](tools/rea-mcp/README.md). How the socket works and how to add a command: [shared/automation/README.md](shared/automation/README.md).
 
 Every 3D app has a **Render view** button that switches the viewport to the path tracer, for film-quality light, shadows, glass and reflections. See [shared/render/README.md](shared/render/README.md).
 

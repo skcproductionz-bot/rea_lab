@@ -4,7 +4,8 @@
   "description": "Personal creative tools: a shared engine plus one desktop app per folder in apps/.",
   "workspaces": [
     "shared",
-    "apps/*"
+    "apps/*",
+    "tools/*"
   ],
   "scripts": {
     "kiln": "npm run start -w apps/kiln",
@@ -19,6 +20,8 @@
     "grain": "npm run start -w apps/grain",
     "grain:build": "npm run build -w apps/grain",
     "grain:mac": "npm run dist:mac -w apps/grain",
-    "test": "node --test shared/test/*.test.js apps/lathe/test/*.test.js apps/strobe/test/*.test.js"
+    "test": "node --test shared/test/*.test.js apps/lathe/test/*.test.js apps/strobe/test/*.test.js tools/rea-mcp/test/*.test.js",
+    "rea": "node tools/rea-mcp/cli.js",
+    "rea-mcp": "node tools/rea-mcp/server.js"
   }
 }

@@ -22,6 +22,8 @@ import { Tree } from './ui/tree.js';
 import { Inspector } from './ui/inspector.js';
 import { Ruler } from './ui/timeline.js';
 import { buildPreset } from './presets.js';
+import { registerStrobeAutomation } from './automation.js';
+import pkg from '../package.json';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -433,8 +435,8 @@ async function confirmDiscard() {
   if (!dirty || !native) return true;
   return native.confirm('You have unsaved changes. Discard them?');
 }
-async function newScene(preset = 'blank') {
-  if (!(await confirmDiscard())) return;
+async function newScene(preset = 'blank', force = false) {
+  if (!force && !(await confirmDiscard())) return;
   togglePlay(false);
   buildPreset(scene, preset);
   frame = scene.settings.start; sel = { kind: null, id: null }; filePath = null;
@@ -470,13 +472,14 @@ async function saveBytes(defaultName, ext, data) {
   a.href = url; a.download = defaultName; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   return true;
 }
-async function exportGLB() {
-  const r = new Evaluator(scene, frame, caches).build();
+async function exportGLB(toPath = null, at = frame) {
+  const r = new Evaluator(scene, at, caches).build();
   const strip = []; r.traverse((o) => { if (o.layers.mask !== 1 || o.isLight || o.isCamera) strip.push(o); });
   for (const o of strip) o.parent?.remove(o);
   const data = new Uint8Array(await new GLTFExporter().parseAsync(r, { binary: true }));
-  await saveBytes(`${scene.render.prefix}-frame${frame}.glb`, 'glb', data);
+  if (toPath) await native.writeFile(toPath, data); else await saveBytes(`${scene.render.prefix}-frame${at}.glb`, 'glb', data);
   disposeTree(r);
+  return { path: toPath, frame: at, bytes: data.byteLength };
 }
 
 // Starts the orbit view near the scene camera but off to one side, so the camera's own icon is not in the way.
@@ -497,15 +500,20 @@ function openRender() {
   $('rCancel').textContent = 'Close';
   $('renderDlg').classList.add('open');
 }
-async function renderStill() {
-  if (rendering) return;
+async function renderStill(toPath = null, at = frame) {
+  if (rendering) { if (toPath) throw new Error('A render is already running'); return; }
   openRender();
   rendering = true; cancelRender = false; $('rCancel').textContent = 'Cancel';
-  const c = await getFR().frame(scene, frame, caches, orbitCam, { progress: (p, pt) => showProgress(p, 1, `Tracing frame ${frame}: ${pt.samples} of ${scene.render.samples} samples`), isCancelled: () => cancelRender });
-  rendering = false; $('rCancel').textContent = 'Close';
-  showProgress(1, 1, `Rendered frame ${frame}`, c);
-  await saveBytes(`${scene.render.prefix}.${pad(frame)}.png`, 'png', await toPNG(c));
+  let c;
+  try { c = await getFR().frame(scene, at, caches, orbitCam, { progress: (p, pt) => showProgress(p, 1, `Tracing frame ${at}: ${pt.samples} of ${scene.render.samples} samples`), isCancelled: () => cancelRender }); }
+  finally { rendering = false; $('rCancel').textContent = 'Close'; }
+  showProgress(1, 1, `Rendered frame ${at}`, c);
+  const png = await toPNG(c);
+  if (toPath) await native.writeFile(toPath, png);
+  else await saveBytes(`${scene.render.prefix}.${pad(at)}.png`, 'png', png);
   rebuild();
+  if (toPath) $('renderDlg').classList.remove('open');
+  return { path: toPath, frame: at, width: c.width, height: c.height, bytes: png.byteLength, cancelled: cancelRender };
 }
 function showProgress(done, total, msg, canvas) {
   $('rProg').hidden = false;
@@ -513,14 +521,14 @@ function showProgress(done, total, msg, canvas) {
   $('rMsg').textContent = msg;
   if (canvas) $('rPrev').src = canvas.toDataURL('image/jpeg', 0.7);
 }
-async function renderSequence() {
-  if (rendering) return;
+async function renderSequence(toFolder = null, from = scene.settings.start, to = scene.settings.end) {
+  if (rendering) { if (toFolder) throw new Error('A render is already running'); return; }
   openRender();
-  let folder = null;
-  if (native) { folder = await native.pickFolder(); if (!folder) return; }
+  let folder = toFolder;
+  if (native && !folder) { folder = await native.pickFolder(); if (!folder) return; }
   rendering = true; cancelRender = false; $('rCancel').textContent = 'Cancel';
   togglePlay(false);
-  const { start, end } = scene.settings, files = [], t0 = performance.now(), sep = folder && folder.includes('\\') ? '\\' : '/';
+  const start = from, end = to, files = [], t0 = performance.now(), sep = folder && folder.includes('\\') ? '\\' : '/';
   let n = 0;
   for (let f = start; f <= end && !cancelRender; f++) {
     const c = await getFR().frame(scene, f, caches, orbitCam, { isCancelled: () => cancelRender, progress: (p) => $('rMsg').textContent = `Frame ${f} of ${end} · tracing ${Math.round(p * 100)}%` });
@@ -537,6 +545,8 @@ async function renderSequence() {
   else if (folder) showProgress(1, 1, `Done: ${n} frames in ${folder}. Import the first one as an image sequence in your editor.`);
   else { showProgress(1, 1, `Done: ${n} frames. Downloading a zip.`); await saveBytes(`${scene.render.prefix}-frames.zip`, 'zip', zip(files)); }
   rebuild();
+  if (toFolder) $('renderDlg').classList.remove('open');
+  return { folder, frames: n, first: `${scene.render.prefix}.${pad(start)}.png`, cancelled: cancelRender, seconds: Math.round((performance.now() - t0) / 1000) };
 }
 $('renderBtn').onclick = openRender;
 $('renderDlg').addEventListener('click', (e) => {
@@ -604,3 +614,79 @@ syncTimeInputs();
 updateTitle();
 viewFromCamera();
 window.strobe = { scene, setFrame, rebuild, newScene, renderStill, getFR, caches, vp, app, togglePlay, isA };
+
+/* ---------- control socket: lets scripts and Claude drive Strobe (shared/automation) ---------- */
+registerStrobeAutomation({
+  version: pkg.version, scene, history, api: window.strobe,
+  frame: () => frame, sel: () => sel,
+  file: () => ({ path: filePath, dirty }),
+  add(type, { name, parent, params, link }) {
+    const o = scene.add(type, { parent, params, name });
+    const T = TYPES[type];
+    if (T.cat === 'effector') {
+      const cl = link && link.type === 'cloner' ? link : [...scene.objects].reverse().find((x) => x.type === 'cloner');
+      if (link && link.type !== 'cloner') throw new Error('link for an effector must be a cloner');
+      if (cl) cl.params.effectors = [...cl.params.effectors, o.id];
+    } else if (T.cat === 'field' && link) {
+      if (TYPES[link.type].cat !== 'effector') throw new Error('link for a field must be an effector');
+      link.params.fields = [...link.params.fields, o.id];
+    }
+    sel = { kind: 'obj', id: o.id }; lastObj = o.id;
+    changed(); commit();
+    return o;
+  },
+  setValues(ent, values, { key, frame: at, interp } = {}) {
+    if (at != null) setFrame(at);
+    const opts = { autokey: !!key || autokey, interp: interp || $('tInterp').value };
+    for (const [k, v] of Object.entries(values)) scene.set(ent, k, v, frame, opts);
+    changed(); commit();
+  },
+  remove(id) { const gone = scene.remove(id); if (gone.has(sel.id)) sel = { kind: null, id: null }; changed(); commit(); return gone; },
+  duplicate(id) { const c = scene.duplicate(id); app.select('obj', c.id); changed(); commit(); return c; },
+  select: (kind, id) => app.select(kind, id),
+  addMaterial(params, name, targets) {
+    const m = scene.addMaterial({ color: PALETTE[scene.materials.length % PALETTE.length], ...params }, name);
+    for (const o of targets) app.applyMaterial(m.id, o.id);
+    changed(); commit();
+    return m;
+  },
+  applyMaterial(matId, objId) { app.applyMaterial(matId, objId); commit(); },
+  deleteKeys(ent, f, only) {
+    let n = 0;
+    for (const k in ent.keys || {}) {
+      if (only && !only.includes(k)) continue;
+      if (!keyAt(ent.keys[k], f)) continue;
+      ent.keys[k] = removeKey(ent.keys[k], f); n++;
+      if (!ent.keys[k].length) { ent.params[k] = scene.value(ent, k, f); delete ent.keys[k]; }
+    }
+    if (n) { changed(); commit(); }
+    return n;
+  },
+  setScene({ start, end, fps }, values) {
+    if (start != null) scene.settings.start = start;
+    if (end != null) scene.settings.end = end;
+    if (scene.settings.end <= scene.settings.start) scene.settings.end = scene.settings.start + 1;
+    if (fps != null) scene.settings.fps = fps;
+    for (const [k, v] of Object.entries(values)) scene.set({ params: scene.settings, keys: scene.settingsKeys }, k, v, frame, { autokey: false });
+    syncTimeInputs(); setFrame(frame); changed(); commit();
+    return scene.settings;
+  },
+  setRender(values) { Object.assign(scene.render, values); changed(); commit(); return scene.render; },
+  setFrame: (f) => { togglePlay(false); setFrame(f); },
+  renderStillTo: (path, at) => renderStill(path, at ?? frame),
+  renderSequenceTo: (folder, start, end) => renderSequence(folder, start ?? scene.settings.start, end ?? scene.settings.end),
+  exportTo: (path, at) => exportGLB(path, at ?? frame),
+  newScene: async (preset) => { await newScene(preset, true); togglePlay(false); }, // stay on the first frame, so renders are predictable
+  load(text, path) { restore(text); filePath = path; history.reset(); dirty = false; updateTitle(); },
+  async save(path) {
+    commit();
+    const p = path || filePath;
+    if (!p) throw new Error('This scene has no file yet. Pass path.');
+    await native.writeFile(p, serialize());
+    filePath = p; dirty = false; updateTitle();
+    return p;
+  },
+  setCamView(on) { setCamView(on, true); return camView; },
+  setTrace(on) { if (!!vp.opts.trace !== on) toggleTrace(); return !!vp.opts.trace; },
+  frameSelection, togglePlay,
+});

@@ -6,7 +6,7 @@
   "description": "Lathe: 3D modelling, rigging and animation.",
   "main": "main.cjs",
   "scripts": {
-    "build": "esbuild src/app.js --bundle --format=esm --target=chrome130 --outdir=dist --entry-names=app --loader:.css=css --sourcemap",
+    "build": "esbuild src/app.js --bundle --format=esm --target=chrome130 --outdir=dist --entry-names=app --loader:.css=css --sourcemap && esbuild ../../shared/automation/control-server.cjs --bundle --platform=node --format=cjs --outfile=dist/control.cjs --log-level=warning",
     "start": "npm run build && electron .",
     "dist:mac": "npm run build && electron-builder --mac --arm64",
     "dist:dir": "npm run build && electron-builder --dir"

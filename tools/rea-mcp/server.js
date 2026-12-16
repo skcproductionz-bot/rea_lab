@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// rea-mcp: an MCP server that lets Claude Code drive Kiln, Lathe, Strobe and Grain.
+// Add it to Claude Code with:  claude mcp add rea -- node /path/to/rea_lab/tools/rea-mcp/server.js
+// It talks to each open app through the control socket the app writes to ~/.rea/control/<app>.json.
+
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import { Apps, APPS, discover } from './client.js';
+import { launch } from './launch.js';
+
+const apps = new Apps();
+const server = new McpServer({ name: 'rea', version: '0.1.0' }, {
+  instructions: [
+    'rea drives four desktop apps on this Mac: kiln (node-based procedural 3D), lathe (modelling, rigging, animation),',
+    'strobe (motion graphics) and grain (video editing and colour grading).',
+    'Start with rea_apps; open an app with rea_launch. Then call rea_commands for that app to see its commands and their parameters,',
+    'and run them with rea_call. Check the result visually with rea_screenshot. For anything no command covers, rea_script runs',
+    'JavaScript inside the app with `api` in scope (api.call(command, params) plus the app internals).',
+    'Paths for saving and exporting must be absolute (or start with ~/). Every change is one undo step in the app.',
+  ].join(' '),
+});
+
+const appArg = z.enum(APPS).describe('Which app: kiln, lathe, strobe or grain');
+const MAX = 60000;
+function text(v) {
+  let s = typeof v === 'string' ? v : JSON.stringify(v, null, 1);
+  if (s.length > MAX) s = s.slice(0, MAX) + `\n… cut at ${MAX} characters. Ask for less (a filter, one node) to see the rest.`;
+  return { content: [{ type: 'text', text: s }] };
+}
+const oops = (e) => ({ isError: true, content: [{ type: 'text', text: e.message || String(e) }] });
+const safe = (fn) => async (args) => { try { return await fn(args); } catch (e) { return oops(e); } };
+
+server.registerTool('rea_apps', {
+  title: 'List REA apps',
+  description: 'Which of the four apps are open right now (with their process id), and which are closed.',
+  inputSchema: {},
+}, safe(async () => {
+  const open = discover();
+  return text(APPS.map((app) => { const i = open.find((x) => x.app === app); return i ? { app, open: true, pid: i.pid, version: i.version, since: i.startedAt } : { app, open: false }; }));
+}));
+
+server.registerTool('rea_launch', {
+  title: 'Open an REA app',
+  description: 'Open an app and wait until it is ready to take commands. From the repo it builds first, which can take half a minute.',
+  inputSchema: { app: appArg, mode: z.enum(['auto', 'dev', 'app']).optional().describe('auto (default): the repo if present, else the installed .app') },
+}, safe(async ({ app, mode }) => text(await launch(app, { mode }))));
+
+server.registerTool('rea_commands', {
+  title: 'List an app\'s commands',
+  description: 'The commands an open app understands, each with a description and its parameters (JSON Schema). Call this before rea_call.',
+  inputSchema: { app: appArg, filter: z.string().optional().describe('Only commands whose name contains this, e.g. "nodes." or "export"') },
+}, safe(async ({ app, filter }) => {
+  const list = await apps.call(app, 'commands.list', {});
+  return text(filter ? list.filter((c) => c.name.includes(filter)) : list);
+}));
+
+server.registerTool('rea_call', {
+  title: 'Run an app command',
+  description: 'Run one command in an open app, e.g. app "kiln", command "nodes.add", params {"type":"grid"}. Returns the command result as JSON.',
+  inputSchema: {
+    app: appArg,
+    command: z.string().describe('Command name from rea_commands'),
+    params: z.record(z.string(), z.any()).optional().describe('Command parameters'),
+    timeoutSeconds: z.number().optional().describe('How long to wait (default 600, renders can be slow)'),
+  },
+}, safe(async ({ app, command, params, timeoutSeconds }) => text(await apps.call(app, command, params || {}, (timeoutSeconds || 600) * 1000))));
+
+server.registerTool('rea_script', {
+  title: 'Run a script inside an app',
+  description: 'Run JavaScript inside an open app, as the body of an async function. `api.call(command, params)` runs commands; the app internals are on `api` too (Kiln: api.graph, Lathe: api.scene, Strobe: api.scene, Grain: api.project). Return a JSON-friendly value. Use it for batch edits or anything no command covers.',
+  inputSchema: { app: appArg, code: z.string().describe('JavaScript, e.g. "for (let i = 0; i < 5; i++) await api.call(\'nodes.add\', {type:\'box\'}); return api.graph.nodes.length;"') },
+}, safe(async ({ app, code }) => text((await apps.call(app, 'script.run', { code })).result)));
+
+server.registerTool('rea_screenshot', {
+  title: 'Screenshot an app',
+  description: 'A picture of the app window, to check what a change looks like.',
+  inputSchema: { app: appArg, maxWidth: z.number().optional().describe('Scale down to this width (default 1280)') },
+}, safe(async ({ app, maxWidth }) => {
+  const r = await apps.call(app, 'app.screenshot', { maxWidth: maxWidth || 1280 });
+  return { content: [{ type: 'image', data: r.data, mimeType: r.mime }, { type: 'text', text: `${app} window, ${r.width}×${r.height}` }] };
+}));
+
+const transport = new StdioServerTransport();
+await server.connect(transport);
+process.on('SIGINT', () => { apps.closeAll(); process.exit(0); });
