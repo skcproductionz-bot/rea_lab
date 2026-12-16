@@ -1,0 +1,26 @@
+{
+  "vars": { "out": "out" },
+  "jobs": [
+    { "app": "kiln", "steps": [
+      { "call": "scene.new", "params": { "preset": "rocks" } },
+      { "call": "export", "params": { "format": "glb", "path": "${out}/kiln-rocks.glb" } },
+      { "screenshot": "${out}/kiln.png" }
+    ] },
+    { "app": "lathe", "steps": [
+      { "call": "scene.new", "params": { "demo": true } },
+      { "call": "export", "params": { "format": "glb", "path": "${out}/lathe-demo.glb" } },
+      { "screenshot": "${out}/lathe.png" }
+    ] },
+    { "app": "strobe", "steps": [
+      { "call": "scene.new", "params": { "preset": "wave" } },
+      { "call": "render.settings", "params": { "w": 320, "h": 180, "quality": "draft" } },
+      { "call": "render.still", "params": { "path": "${out}/strobe-wave.png", "frame": 30 } },
+      { "screenshot": "${out}/strobe.png" }
+    ] },
+    { "app": "grain", "steps": [
+      { "call": "project.new" },
+      { "script": "return (await api.call('project.info')).width" },
+      { "screenshot": "${out}/grain.png" }
+    ] }
+  ]
+}
