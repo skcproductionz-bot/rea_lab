@@ -7,7 +7,8 @@ const crypto = require('crypto');
 const { Readable } = require('stream');
 const { spawn } = require('child_process');
 const M = require('./media.cjs');
-const { startControl } = require('./dist/control.cjs'); // the control socket (shared/automation/control-server.cjs, bundled at build)
+const { startControl, isHeadless } = require('./dist/control.cjs'); // the control socket (shared/automation/control-server.cjs, bundled at build)
+const headless = isHeadless();
 
 const ICON = path.join(__dirname, 'build', 'icon.png'); // Grain's own icon (the packaged .app gets it from electron-builder)
 let win = null;
@@ -60,9 +61,10 @@ function send(action, arg) { win?.webContents.send('menu', action, arg); }
 
 function createWindow() {
   win = new BrowserWindow({
+    show: !headless, // rea batch runs the app with no visible window
     width: 1600, height: 980, minWidth: 1100, minHeight: 680,
     backgroundColor: '#0f1012', icon: ICON, titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !headless, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.loadURL('grain://app/index.html');
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
@@ -248,13 +250,14 @@ function buildMenu() {
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 
 app.whenReady().then(() => {
-  if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(ICON); // show Grain's icon in the Dock during npm run grain too
+  if (headless) app.dock?.hide();
+  if (!headless && process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(ICON); // show Grain's icon in the Dock during npm run grain too
   registerProtocol();
   buildMenu();
   createWindow();
   // Control socket: scripts and Claude can drive Grain (see shared/automation/README.md).
   startControl({
-    app: 'grain', version: app.getVersion(), getWindow: () => win,
+    app: 'grain', version: app.getVersion(), getWindow: () => win, quit: forceQuit,
     allowWrite: (p) => allowed.add(p),
     // A project opened by path names its media; opening it is the say-so to read those files.
     onOpen: (p, text) => { if (/\.grain$/i.test(p)) { try { for (const m of JSON.parse(text).media || []) { allowMedia(m.path); allowMedia(m.proxy); } } catch (e) { /* not JSON */ } } },
@@ -282,4 +285,6 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
 });
 app.on('before-quit', () => { quitting = true; });
+// Quits without the unsaved-changes question (app.quit over the control socket, and headless runs).
+function forceQuit() { allowClose = true; quitting = true; win?.destroy(); app.quit(); }
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

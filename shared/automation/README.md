@@ -21,7 +21,11 @@ rea CLI / scripts ─────────────┼──TCP 127.0.0.1�
 
 ## Turning it off
 
-Start an app with `REA_CONTROL=0` to skip the socket. `REA_CONTROL_DIR` moves the discovery folder (the tests use this).
+Start an app with `REA_CONTROL=0` to skip the socket. `REA_CONTROL_DIR` moves the discovery folder (the tests and `rea batch` use this).
+
+## Headless
+
+Start an app with `--headless` or `REA_HEADLESS=1` and its window stays hidden (and on a Mac it gets no Dock icon). Rendering, exports and screenshots still work, because the page keeps running at full speed. `app.quit` closes an app without the unsaved-changes question. If `REA_PARENT_PID` is set, the app quits by itself when that process ends, so a stopped batch never leaves a hidden app behind. `rea batch` (in `tools/rea-mcp`) uses all three.
 
 ## Adding a command
 

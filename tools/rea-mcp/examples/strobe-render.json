@@ -1,0 +1,11 @@
+{
+  "vars": { "out": "out/strobe", "preset": "wave" },
+  "app": "strobe",
+  "steps": [
+    { "call": "scene.new", "params": { "preset": "${preset}" } },
+    { "call": "render.settings", "params": { "w": 640, "h": 360 } },
+    { "call": "render.still", "params": { "path": "${out}/${preset}-still.png", "frame": 30 } },
+    { "call": "render.sequence", "params": { "folder": "${out}/${preset}-frames", "start": 1, "end": 24 } },
+    { "screenshot": "${out}/${preset}-window.png" }
+  ]
+}

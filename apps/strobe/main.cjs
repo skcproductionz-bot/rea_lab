@@ -2,7 +2,8 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
-const { startControl } = require('./dist/control.cjs'); // the control socket (shared/automation/control-server.cjs, bundled at build)
+const { startControl, isHeadless } = require('./dist/control.cjs'); // the control socket (shared/automation/control-server.cjs, bundled at build)
+const headless = isHeadless();
 
 let win = null;
 let doc = { path: null, dirty: false };
@@ -13,10 +14,11 @@ function send(action, arg) { win?.webContents.send('menu', action, arg); }
 
 function createWindow() {
   win = new BrowserWindow({
+    show: !headless, // rea batch runs the app with no visible window
     width: 1480, height: 940, minWidth: 900, minHeight: 600,
     backgroundColor: '#0e1316', titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     icon: path.join(__dirname, 'build', 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !headless },
   });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
@@ -137,13 +139,16 @@ ipcMain.on('text-focus', (_e, v) => { textFocused = !!v; });
 const focusedText = () => textFocused;
 
 app.whenReady().then(() => {
+  if (headless) app.dock?.hide();
   // When run with `npm run strobe` (not packaged), show Strobe's own icon in the Dock instead of Electron's.
   if (!app.isPackaged && process.platform === 'darwin') app.dock?.setIcon(path.join(__dirname, 'build', 'icon.png'));
   buildMenu();
   createWindow();
   // Control socket: scripts and Claude can drive Strobe (see shared/automation/README.md).
-  startControl({ app: 'strobe', version: app.getVersion(), getWindow: () => win, allowWrite: (p) => allowed.add(p), allowFolder: (d) => allowedDirs.add(d) });
+  startControl({ app: 'strobe', version: app.getVersion(), getWindow: () => win, quit: forceQuit, allowWrite: (p) => allowed.add(p), allowFolder: (d) => allowedDirs.add(d) });
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) { allowClose = false; createWindow(); } });
 });
 app.on('before-quit', () => { quitting = true; });
+// Quits without the unsaved-changes question (app.quit over the control socket, and headless runs).
+function forceQuit() { allowClose = true; quitting = true; win?.destroy(); app.quit(); }
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -28,6 +28,8 @@ tools/
 
 Open an app, start Claude Code in this folder, and ask in plain words ("In Kiln, scatter rocks on a hill and export a GLB to my Desktop"). Claude finds the `rea` MCP server through `.mcp.json`, reads each app's command list, makes the change, and takes a screenshot to check it. Each app opens a local control socket on start (127.0.0.1 only, with a password file in `~/.rea/control/`); `REA_CONTROL=0` turns it off. Setup and examples: [tools/rea-mcp/README.md](tools/rea-mcp/README.md). How the socket works and how to add a command: [shared/automation/README.md](shared/automation/README.md).
 
+For renders and exports with no window, write a job file and run `npm run rea -- batch job.json` (examples in [tools/rea-mcp/examples](tools/rea-mcp/examples)).
+
 Every 3D app has a **Render view** button that switches the viewport to the path tracer, for film-quality light, shadows, glass and reflections. See [shared/render/README.md](shared/render/README.md).
 
 `shared/motion/` holds keyframe tracks (smooth, eased, linear and hold interpolation) that any animated app can use.

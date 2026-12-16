@@ -1,0 +1,9 @@
+{
+  "vars": { "out": "out/lathe" },
+  "app": "lathe",
+  "steps": [
+    { "call": "scene.new", "params": { "demo": true } },
+    { "call": "playblast", "params": { "path": "${out}/demo.mp4", "width": 960, "height": 540 } },
+    { "call": "export", "params": { "format": "glb", "path": "${out}/demo.glb" } }
+  ]
+}
