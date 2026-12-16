@@ -1,0 +1,14 @@
+{
+  "vars": { "idea": "a small lighthouse on a rocky island", "out": "out/gen" },
+  "jobs": [
+    { "app": "grain", "steps": [
+      { "generate": { "kind": "image", "prompt": "${idea}, concept art, wide shot", "size": "wide", "out": "${out}" }, "as": "concept" },
+      { "generate": { "kind": "model", "image": "${concept}", "out": "${out}" }, "as": "blockout" },
+      { "generate": { "kind": "music", "prompt": "calm ambient sea, slow strings", "seconds": 20, "out": "${out}" }, "as": "temp_music" },
+      { "call": "project.new" },
+      { "call": "media.import", "params": { "paths": ["${concept}", "${temp_music}"] } },
+      { "script": "for (const m of (await api.call('project.info')).media) await api.call('clips.place', { media: m.id }); return 'placed';" },
+      { "call": "document.save", "params": { "path": "${out}/rough-cut.grain" } }
+    ] }
+  ]
+}

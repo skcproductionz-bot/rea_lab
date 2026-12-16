@@ -90,9 +90,13 @@ Examples in [examples/](examples/): `kiln-presets.json` (three scenes to GLB), `
 
 Claude can run jobs too, through the `rea_batch` tool.
 
+## AI generation (rough passes)
+
+`npm run rea -- gen ...` and the `rea_generate` tool make rough assets with fal.ai, Hugging Face, Meshy and ElevenLabs, with a $25 monthly cap and a yes needed for any job over $2. Setup, prices and the rule about what AI is for: [gen/README.md](gen/README.md).
+
 ## How it works
 
-`client.js` reads `~/.rea/control/*.json` (skipping files whose app has quit), connects to the app's port on 127.0.0.1, sends the token, then sends one JSON request per line. `server.js` wraps that in seven MCP tools using the official [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk). `launch.js` runs `npm run <app>` in the repo (or `open -a /Applications/<App>.app`) and waits for the app's discovery file. Logs of launched apps go to `~/.rea/logs/`. `batch.js` runs job files: it gives each batch its own control folder, starts the apps with `REA_HEADLESS=1` (no window shown, no Dock icon, animation not slowed down while hidden), and ends with `app.quit`.
+`client.js` reads `~/.rea/control/*.json` (skipping files whose app has quit), connects to the app's port on 127.0.0.1, sends the token, then sends one JSON request per line. `server.js` wraps that in nine MCP tools using the official [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk). `launch.js` runs `npm run <app>` in the repo (or `open -a /Applications/<App>.app`) and waits for the app's discovery file. Logs of launched apps go to `~/.rea/logs/`. `batch.js` runs job files: it gives each batch its own control folder, starts the apps with `REA_HEADLESS=1` (no window shown, no Dock icon, animation not slowed down while hidden), and ends with `app.quit`.
 
 ## Tests
 

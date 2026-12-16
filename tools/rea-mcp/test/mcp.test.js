@@ -25,7 +25,7 @@ test('rea-mcp lists its tools and drives an open app', async (t) => {
   t.after(() => client.close());
 
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((x) => x.name).sort(), ['rea_apps', 'rea_batch', 'rea_call', 'rea_commands', 'rea_launch', 'rea_screenshot', 'rea_script']);
+  assert.deepEqual(tools.map((x) => x.name).sort(), ['rea_apps', 'rea_batch', 'rea_call', 'rea_commands', 'rea_gen_models', 'rea_generate', 'rea_launch', 'rea_screenshot', 'rea_script']);
 
   const apps = JSON.parse((await client.callTool({ name: 'rea_apps', arguments: {} })).content[0].text);
   assert.deepEqual(apps.find((a) => a.app === 'kiln').open, true);

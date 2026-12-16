@@ -21,6 +21,15 @@ The `rea` MCP server talks to the four apps over a local control socket. Kiln is
 - Many similar edits, or logic like loops and maths: `rea_script`. `api.call(command, params)` runs commands inside the app, and the internals are on `api` (Kiln `api.graph`, Lathe `api.scene`, Strobe `api.scene`, Grain `api.project`). Return a small JSON value, not whole objects.
 - Long renders, exports, or the same steps over many files: `rea_batch`. It runs a hidden copy of the app and quits it at the end, so the user's open copy is left alone. The job format is in `tools/rea-mcp/README.md` (steps `call`, `open`, `script`, `screenshot`, `each`; `${vars}`). Example jobs are in `tools/rea-mcp/examples/`.
 
+## AI generation (rough passes only)
+
+- `rea_gen_models` lists what's ready (which services have keys) and this month's spend. `rea_generate` makes a picture, a rough GLB, a clip, voice, music or a sound effect.
+- SKC's rule: paid AI is only for rough passes, such as blocking, base meshes, rigs and a quick look at an idea. Do the detailing and every art pass yourself in the apps, with free assets. Don't use AI to "improve" detail.
+- Prefer the cheap defaults (`image` costs about $0.003, `model` about $0.02 with Trellis). Say the price before anything over a few cents.
+- If a result has `needsApproval`, nothing was spent. Tell SKC the price, wait for a yes, then run again with `confirm: true`. Never set `confirm` without that yes.
+- If a service has no key, say which one and the command to add it (`npm run rea -- gen key <service>`). Don't ask SKC to paste a key into chat.
+- Generated 3D comes out as GLB files. Grain can take pictures, clips and audio directly with `importInto: "grain"`.
+
 ## Files
 
 - Output paths must be absolute or start with `~/`. Folders are created as needed.
