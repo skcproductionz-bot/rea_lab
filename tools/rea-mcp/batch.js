@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { Apps, APPS } from './client.js';
 import { launch } from './launch.js';
+import { generate as genAsset } from './gen/index.js';
 
-const STEP_KINDS = ['call', 'open', 'script', 'screenshot', 'each'];
+const STEP_KINDS = ['call', 'open', 'script', 'screenshot', 'each', 'generate'];
 const PATH_KEYS = new Set(['path', 'folder', 'paths']);
 
 // Accepts { app, steps } or { jobs: [...] }, plus optional vars at the top. Returns { vars, jobs }.
@@ -69,7 +70,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 // Runs a batch. Starts each app headless in its own control folder, so a copy you have open is left alone.
 // onEvent({ type: 'start'|'step'|'fail'|'done', ... }) reports progress. Returns { ok, jobs: [{ app, ok, steps }] }.
-export async function runBatch(batch, { baseDir = process.cwd(), vars: extra = {}, show = false, keepOpen = false, onEvent = () => {}, mode, start = launch } = {}) {
+export async function runBatch(batch, { baseDir = process.cwd(), vars: extra = {}, show = false, keepOpen = false, onEvent = () => {}, mode, start = launch, generate = genAsset } = {}) {
   const { vars, jobs } = normalize(batch);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rea-batch-'));
   const apps = new Apps(dir);
@@ -89,7 +90,7 @@ export async function runBatch(batch, { baseDir = process.cwd(), vars: extra = {
       // --set values win over the file's vars; a job's own vars win over the batch's.
       const jobVars = job === batch ? base : { ...base, ...fill(job.vars || {}, base), ...extra };
       try {
-        await runSteps(job.steps, jobVars, { app: job.app, apps, baseDir, res, onEvent, label: '' });
+        await runSteps(job.steps, jobVars, { app: job.app, apps, baseDir, res, onEvent, label: '', generate });
       } catch (e) {
         res.ok = false; report.ok = false;
         res.error = e.message;
@@ -123,6 +124,20 @@ async function runSteps(steps, vars, ctx) {
       continue;
     }
     const t0 = Date.now();
+    // { "generate": { "kind": "image", "prompt": "..." }, "as": "concept" }: AI, rough pass. ${concept} is then the first file.
+    if ('generate' in step) {
+      const g = resolvePaths(fill(step.generate, vars), ctx.baseDir);
+      if (g.image && !/^(https?:|data:)/.test(g.image)) g.image = resolvePaths({ path: g.image }, ctx.baseDir).path;
+      if (g.out) g.out = resolvePaths({ path: g.out }, ctx.baseDir).path;
+      let result;
+      try { result = await ctx.generate(g); } catch (e) { throw new Error(`step ${label} (generate): ${e.message}`); }
+      if (result.needsApproval) throw new Error(`step ${label} (generate): ${result.message.replace('run it again with confirm: true', 'add "confirm": true to this step')}`);
+      if (step.as) vars[step.as] = result.files[0];
+      const entry = { step: label, method: 'generate', seconds: +((Date.now() - t0) / 1000).toFixed(1), result: { files: result.files, model: result.model, costUsd: result.costUsd } };
+      ctx.res.steps.push(entry);
+      ctx.onEvent({ type: 'step', app: ctx.app, ...entry });
+      continue;
+    }
     let method, params, save;
     if ('call' in step) { method = fill(step.call, vars); params = resolvePaths(fill(step.params || {}, vars), ctx.baseDir); }
     else if ('open' in step) { method = 'document.open'; params = resolvePaths({ path: fill(step.open, vars) }, ctx.baseDir); }

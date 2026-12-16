@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { Apps, APPS, discover } from './client.js';
 import { launch } from './launch.js';
 import { runBatch } from './batch.js';
+import { generate, estimate, listModels, Budget, KINDS } from './gen/index.js';
 
 const apps = new Apps();
 const server = new McpServer({ name: 'rea', version: '0.1.0' }, {
@@ -19,6 +20,9 @@ const server = new McpServer({ name: 'rea', version: '0.1.0' }, {
     'and run them with rea_call. Check the result visually with rea_screenshot. For anything no command covers, rea_script runs',
     'JavaScript inside the app with `api` in scope (api.call(command, params) plus the app internals).',
     'Paths for saving and exporting must be absolute (or start with ~/). Every change is one undo step in the app.',
+    'rea_generate makes pictures, rough 3D models, clips and audio with paid AI services. The user\'s rule: paid AI is only for rough passes',
+    '(blocking, base meshes, rigs, a quick look at an idea). Detailing and every art pass are done locally in the apps with free assets.',
+    'Spending is capped; a job over the ask limit returns needsApproval, and then you must ask the user before running it again with confirm: true.',
   ].join(' '),
 });
 
@@ -93,6 +97,34 @@ server.registerTool('rea_batch', {
 }, safe(async ({ job, vars, baseDir }) => {
   const report = await runBatch(job, { vars: vars || {}, baseDir: baseDir || process.cwd() });
   return report.ok ? text(report) : { isError: true, content: [{ type: 'text', text: JSON.stringify(report, null, 2).slice(0, 60000) }] };
+}));
+
+server.registerTool('rea_gen_models', {
+  title: 'What AI generation can do',
+  description: 'The AI models rea_generate can use, what each is for, whether its service has a key yet, and this month\'s spending (spent, cap, left).',
+  inputSchema: {},
+}, safe(async () => text({ budget: new Budget().status(), models: await listModels() })));
+
+server.registerTool('rea_generate', {
+  title: 'Generate with AI (rough pass)',
+  description: 'Make a ROUGH asset with a paid AI service: kind "image" (concept or reference picture), "model" (rough GLB for blocking, from a prompt or a picture), "rig", "video" (5 or 10 s clip), "speech", "music" or "sfx". Only for rough passes: detail and art passes happen locally in the apps. Saves files to ~/REA/Generated/<date>/ unless out is given, and can import them into Grain. Checks the monthly cap first. If the result has needsApproval, nothing was spent: tell the user the price and only re-run with confirm: true after they say yes. Use estimateOnly to get the price first.',
+  inputSchema: {
+    kind: z.enum(KINDS).optional().describe('What to make; picks the default model for it'),
+    model: z.string().optional().describe('A model id from rea_gen_models, instead of kind'),
+    prompt: z.string().optional().describe('What to make, in words'),
+    image: z.string().optional().describe('Starting picture: a file path or URL (model and video kinds)'),
+    out: z.string().optional().describe('Folder, or file path, for the result (absolute or ~/)'),
+    options: z.record(z.string(), z.any()).optional().describe('Model options, e.g. {"seconds":10}, {"size":"wide"}, {"textured":true}, {"voice":"..."}'),
+    estimateOnly: z.boolean().optional().describe('Only say what it would cost'),
+    confirm: z.boolean().optional().describe('Set only after the user approved a job over the ask limit'),
+    importInto: z.enum(['grain']).optional().describe('Also import the files into Grain\'s media pool (Grain must be open)'),
+  },
+}, safe(async ({ kind, model, prompt, image, out, options, estimateOnly, confirm, importInto }) => {
+  const args = { ...(options || {}), kind, model, prompt, image, out, confirm };
+  if (estimateOnly) return text({ ...(await estimate(args)), budget: new Budget().status() });
+  const r = await generate(args);
+  if (r.files && importInto === 'grain') r.imported = await apps.call('grain', 'media.import', { paths: r.files });
+  return text(r);
 }));
 
 const transport = new StdioServerTransport();
