@@ -125,7 +125,9 @@ export const SCENE_PARAMS = [
 export const RENDER_PARAMS = [
   { k: 'w', t: 'int', label: 'Width', def: 1920, min: 16, max: 7680, anim: false },
   { k: 'h', t: 'int', label: 'Height', def: 1080, min: 16, max: 4320, anim: false },
-  { k: 'quality', t: 'menu', label: 'Quality', def: 'high', opts: [['draft', 'Draft (fast)'], ['high', 'High (2× supersampled)']], anim: false },
+  { k: 'quality', t: 'menu', label: 'Quality', def: 'high', opts: [['draft', 'Draft (fast)'], ['high', 'High (2× supersampled)'], ['path', 'Path traced (film quality)']], anim: false },
+  { k: 'samples', t: 'int', label: 'Samples per pixel', def: 256, min: 16, max: 8192, anim: false, show: ['path'], by: 'quality' },
+  { k: 'bounces', t: 'int', label: 'Light bounces', def: 8, min: 1, max: 24, anim: false, show: ['path'], by: 'quality' },
   { k: 'transparent', t: 'bool', label: 'Transparent background (PNG alpha)', def: false, anim: false },
   { k: 'prefix', t: 'text', label: 'File name', def: 'strobe', anim: false },
 ];

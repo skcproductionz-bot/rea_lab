@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Evaluator, sceneCamera, disposeTree } from './build.js';
+import { renderFrame } from '../../../shared/render/pathtracer.js';
 
 const envs = new WeakMap();
 export function studioEnv(renderer) {
@@ -49,8 +50,10 @@ export class FrameRenderer {
   }
 
   // Returns a canvas with the frame at render size. fallbackCam is used when the scene has no Camera.
-  frame(scene, frame, caches, fallbackCam) {
+  // `progress` is called with 0 to 1 during path-traced renders, which take seconds to minutes per frame.
+  async frame(scene, frame, caches, fallbackCam, { progress, isCancelled } = {}) {
     const R = scene.render, ss = R.quality === 'high' ? 2 : 1, w = R.w, h = R.h;
+    if (R.quality === 'path') return this.traced(scene, frame, caches, fallbackCam, { progress, isCancelled });
     const ev = new Evaluator(scene, frame, caches), root = ev.build(), three = new THREE.Scene();
     three.add(root);
     for (const l of this.lights) three.add(l);
@@ -74,5 +77,28 @@ export class FrameRenderer {
     return o;
   }
 }
+
+FrameRenderer.prototype.traced = async function (scene, frame, caches, fallbackCam, { progress, isCancelled }) {
+  const R = scene.render, w = R.w, h = R.h;
+  const ev = new Evaluator(scene, frame, caches), root = ev.build(), three = new THREE.Scene();
+  three.add(root);
+  for (const l of this.lights) three.add(l);
+  dress(three, root, scene.sceneValues(frame), this.renderer, { transparent: R.transparent, defaults: this.lights });
+  let cam = sceneCamera(root);
+  if (!cam) { cam = fallbackCam.clone(); cam.layers.set(0); }
+  cam.aspect = w / h; cam.updateProjectionMatrix();
+  try {
+    const c = await renderFrame(this.renderer, three, cam, { w, h, samples: R.samples || 256, bounces: R.bounces || 8, transparent: R.transparent, onProgress: progress, isCancelled });
+    const o = this.out;
+    o.width = w; o.height = h;
+    const g = o.getContext('2d');
+    g.clearRect(0, 0, w, h); g.drawImage(c, 0, 0);
+    return o;
+  } finally {
+    three.remove(root);
+    disposeTree(root);
+    caches.sweep();
+  }
+};
 
 export const toPNG = (canvas) => new Promise((res) => canvas.toBlob(async (b) => res(new Uint8Array(await b.arrayBuffer())), 'image/png'));

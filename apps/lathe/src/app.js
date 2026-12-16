@@ -616,6 +616,9 @@ document.addEventListener('click', (e) => {
 });
 $('space').addEventListener('click', () => { space = space === 'world' ? 'local' : 'world'; refreshSelection(); });
 $('frameSel').addEventListener('click', () => view.frame(sel));
+function toggleTrace() { $('traceBtn').classList.toggle('on', view.setTrace(!view.live)); }
+view.onTraceStatus = (t) => { $('traceStatus').hidden = !t; $('traceStatus').textContent = t ? `Path tracing · ${t}` : ''; };
+$('traceBtn').addEventListener('click', toggleTrace);
 $('autokey').addEventListener('click', () => { autoKey = !autoKey; renderModes(); toast(autoKey ? 'Auto key on: every change sets a key on this frame' : 'Auto key off'); });
 $('play').addEventListener('click', () => play());
 $('first').addEventListener('click', () => { play(false); setFrame(scene.start); });
@@ -657,7 +660,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === '.' || e.key === '>') return setFrame(Math.min(scene.end, scene.frame + 1));
   if (document.activeElement === graph.cv) return;
   const map = { q: () => setTool('select'), w: () => setTool('translate'), e: () => setTool('rotate'), r: () => setTool('scale'), 1: () => setMode('object'), 2: () => setMode('vertex'), 3: () => setMode('edge'), 4: () => setMode('face'),
-    s: () => (e.shiftKey ? setKey(CHANNELS.slice(0, 3)) : setKey()), f: () => view.frame(sel), p: () => (e.shiftKey ? reparent(sel, null) : parentSelection()), j: () => setJointTool(!jointTool), x: () => { space = space === 'world' ? 'local' : 'world'; refreshSelection(); } };
+    s: () => (e.shiftKey ? setKey(CHANNELS.slice(0, 3)) : setKey()), f: () => view.frame(sel), p: () => (e.shiftKey ? reparent(sel, null) : parentSelection()), j: () => setJointTool(!jointTool), v: () => toggleTrace(), x: () => { space = space === 'world' ? 'local' : 'world'; refreshSelection(); } };
   if (map[k] && !(k === 's' && e.altKey)) { e.preventDefault(); map[k](); }
 });
 

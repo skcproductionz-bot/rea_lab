@@ -161,7 +161,7 @@ $('preset').onchange = (e) => { if (e.target.value) newScene(e.target.value); e.
 for (const b of $('vbar').querySelectorAll('button')) b.onclick = () => {
   const v = b.dataset.v;
   if (v === 'frame') return viewport.frameAll();
-  viewport.set(v, !viewport.opts[v]); b.classList.toggle('on', viewport.opts[v]);
+  viewport.set(v, !viewport.opts[v]); b.classList.toggle('on', !!viewport.opts[v]);
 };
 const fr = $('frame');
 function setFrame(f) { fr.value = f; $('flab').textContent = 'f ' + f; graph.setFrame(f); refresh(); }
@@ -196,6 +196,7 @@ addEventListener('keydown', (e) => {
   else if (!native && mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? history.redo() : history.undo(); }
   else if (e.key === 'Escape') { editor.hideMenu(); dlg('helpDlg', false); dlg('exportDlg', false); }
   else if (e.key === 'f' && !mod) viewport.frameAll();
+  else if (e.key === 'p' && !mod) $('vbar').querySelector('[data-v=trace]').click();
   else if (e.key === 'r' && !mod && graph.sel != null) editor.setDisplay(graph.sel);
   else if (e.key === ' ' && !mod) { e.preventDefault(); togglePlay(); }
 });

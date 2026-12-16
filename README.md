@@ -10,6 +10,7 @@ shared/          engine and UI every app reuses
   anim/          keyframe curves (auto, flat, linear, step) and named animation channels
   ui/            three.js viewport, node network editor, settings panel, timeline, graph editor, dark theme
   io/            OBJ, STL, GLB and ZIP writers, canvas-to-video playblast recorder
+  render/        progressive GPU path tracer (BVH, physically based materials) used by Kiln, Lathe and Strobe
   color/         colour grading maths, .cube LUTs and grade node types
   timeline/      the editing timeline model (tracks, clips, cuts, trims, dissolves, audio mix)
   test/          engine tests (npm test)
@@ -19,6 +20,8 @@ apps/
   strobe/        Strobe: 3D motion graphics with cloners, effectors, fields and keyframes (Electron desktop app)
   grain/         Grain: video editing and colour grading, in the spirit of DaVinci Resolve (Electron desktop app)
 ```
+
+Every 3D app has a **Render view** button that switches the viewport to the path tracer, for film-quality light, shadows, glass and reflections. See [shared/render/README.md](shared/render/README.md).
 
 `shared/motion/` holds keyframe tracks (smooth, eased, linear and hold interpolation) that any animated app can use.
 

@@ -44,7 +44,7 @@ const AUTOSAVE = 'strobe.autosave.v1';
 let frame = 0, sel = { kind: null, id: null }, autokey = false, filePath = null, dirty = false, root = null, camView = false, lastObj = null;
 
 /* ---------- viewport ---------- */
-const vp = new Viewport($('view'), { background: '#14181b' });
+const vp = new Viewport($('view'), { background: '#14181b', traceGround: false });
 setupRenderer(vp.renderer);
 vp.camera.layers.enable(HELPER);
 vp.grid.layers.set(HELPER);
@@ -292,6 +292,13 @@ function setGizmo(m) { gizmo.setMode(m); for (const b of $('vbar').querySelector
 $('vbar').querySelector('[data-v=frame]').onclick = frameSelection;
 $('vbar').querySelector('[data-v=cam]').onclick = () => setCamView(!camView);
 $('vbar').querySelector('[data-v=grab]').onclick = cameraToView;
+const traceBtn = $('vbar').querySelector('[data-v=trace]');
+function toggleTrace() {
+  const on = vp.setTrace(!vp.opts.trace);
+  traceBtn.classList.toggle('on', !!on);
+  gizmoHelper.visible = !on; // the gizmo would hide the clean image; selection still works from the tree
+}
+traceBtn.onclick = toggleTrace;
 function setCamView(on, quiet) {
   if (on && !scene.objects.some((o) => o.type === 'camera' && o.visible)) { if (!quiet) toast('Add a Camera from the Scene menu first'); on = false; }
   camView = on;
@@ -485,14 +492,17 @@ const getFR = () => (fr ||= new FrameRenderer());
 const pad = (n) => String(n).padStart(4, '0');
 function openRender() {
   const R = scene.render, cam = scene.objects.find((o) => o.type === 'camera' && o.visible);
-  $('rInfo').textContent = `${R.w} × ${R.h} · ${R.quality === 'high' ? 'high quality' : 'draft'}${R.transparent ? ' · transparent background' : ''} · frames ${scene.settings.start} to ${scene.settings.end} at ${scene.settings.fps} fps · seen through ${cam ? cam.name : 'the viewport (no camera in the scene)'}.`;
+  $('rInfo').textContent = `${R.w} × ${R.h} · ${R.quality === 'path' ? `path traced, ${R.samples} samples per pixel` : R.quality === 'high' ? 'high quality' : 'draft'}${R.transparent ? ' · transparent background' : ''} · frames ${scene.settings.start} to ${scene.settings.end} at ${scene.settings.fps} fps · seen through ${cam ? cam.name : 'the viewport (no camera in the scene)'}.`;
   $('rProg').hidden = true;
   $('rCancel').textContent = 'Close';
   $('renderDlg').classList.add('open');
 }
 async function renderStill() {
+  if (rendering) return;
   openRender();
-  const c = getFR().frame(scene, frame, caches, orbitCam);
+  rendering = true; cancelRender = false; $('rCancel').textContent = 'Cancel';
+  const c = await getFR().frame(scene, frame, caches, orbitCam, { progress: (p, pt) => showProgress(p, 1, `Tracing frame ${frame}: ${pt.samples} of ${scene.render.samples} samples`), isCancelled: () => cancelRender });
+  rendering = false; $('rCancel').textContent = 'Close';
   showProgress(1, 1, `Rendered frame ${frame}`, c);
   await saveBytes(`${scene.render.prefix}.${pad(frame)}.png`, 'png', await toPNG(c));
   rebuild();
@@ -513,7 +523,9 @@ async function renderSequence() {
   const { start, end } = scene.settings, files = [], t0 = performance.now(), sep = folder && folder.includes('\\') ? '\\' : '/';
   let n = 0;
   for (let f = start; f <= end && !cancelRender; f++) {
-    const c = getFR().frame(scene, f, caches, orbitCam), png = await toPNG(c), name = `${scene.render.prefix}.${pad(f)}.png`;
+    const c = await getFR().frame(scene, f, caches, orbitCam, { isCancelled: () => cancelRender, progress: (p) => $('rMsg').textContent = `Frame ${f} of ${end} · tracing ${Math.round(p * 100)}%` });
+    if (cancelRender) break;
+    const png = await toPNG(c), name = `${scene.render.prefix}.${pad(f)}.png`;
     if (folder) await native.writeFile(folder + sep + name, png); else files.push({ name, data: png });
     n++;
     const per = (performance.now() - t0) / n, left = Math.round(((end - f) * per) / 1000);
@@ -570,6 +582,7 @@ addEventListener('keydown', (e) => {
   if (mod && k === 's' && !native) { e.preventDefault(); saveScene(false); return; }
   if (mod) return;
   if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  else if (k === 'p') toggleTrace();
   else if (e.key === 'ArrowLeft') setFrame(e.shiftKey ? scene.settings.start : frame - 1);
   else if (e.key === 'ArrowRight') setFrame(e.shiftKey ? scene.settings.end : frame + 1);
   else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
